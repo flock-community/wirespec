@@ -17,9 +17,9 @@ import community.flock.wirespec.compiler.core.parse.ast.Type as TypeDefinition
  *
  * - record fields get `@JsonProperty("<wirespec name>")`, preserving the original
  *   field name even when the emitter has to sanitize a reserved keyword.
- * - unions get `@JsonTypeInfo(... property = "type")`, and each union member record
- *   gets `@JsonTypeName("<wirespec name>")`, so polymorphic values round-trip through
- *   a `type` discriminator. Subtypes are resolved from the sealed hierarchy that both
+ * - unions get `@JsonTypeInfo(use = DEDUCTION)`: a member is written as it is, without a
+ *   property that names it, like the TypeScript emitter does. Reading takes the member
+ *   whose fields the JSON has. Subtypes are resolved from the sealed hierarchy that both
  *   the Java (`permits`) and Kotlin (`sealed interface`) emitters generate.
  *
  * The annotations are emitted fully qualified against `com.fasterxml.jackson.annotation`
@@ -46,29 +46,14 @@ public class JacksonExtension : IrExtension {
             .map(Name::of)
             .map { it.pascalCase() }
             .toSet()
-        val unionMemberNames = ir
-            .asSequence()
-            .filterIsInstance<LanguageFile>()
-            .flatMap { it.elements }
-            .filterIsInstance<Union>()
-            .flatMap { it.members }
-            .map { it.name.pascalCase() }
-            .toSet()
-        return ir.map { (it as? LanguageFile)?.annotate(recordNames, unionMemberNames) ?: it }
+        return ir.map { (it as? LanguageFile)?.annotate(recordNames) ?: it }
     }
 
-    private fun LanguageFile.annotate(recordNames: Set<String>, unionMemberNames: Set<String>): LanguageFile = copy(
+    private fun LanguageFile.annotate(recordNames: Set<String>): LanguageFile = copy(
         elements = elements.flatMap { element ->
             when (element) {
                 is Union -> listOf(jsonTypeInfo, element)
-                is Struct -> {
-                    when (val pascal = element.name.pascalCase()) {
-                        !in recordNames -> listOf(element)
-                        in unionMemberNames -> listOf(jsonTypeName(pascal), element.annotateFields())
-                        else -> listOf(element.annotateFields())
-                    }
-                }
-
+                is Struct -> listOf(if (element.name.pascalCase() in recordNames) element.annotateFields() else element)
                 else -> listOf(element)
             }
         },
@@ -85,13 +70,6 @@ public class JacksonExtension : IrExtension {
 
         fun jsonProperty(name: String) = RawElement("@$ANNOTATION.JsonProperty(\"$name\")")
 
-        val jsonTypeInfo = RawElement(
-            "@$ANNOTATION.JsonTypeInfo(" +
-                "use = $ANNOTATION.JsonTypeInfo.Id.NAME, " +
-                "include = $ANNOTATION.JsonTypeInfo.As.PROPERTY, " +
-                "property = \"type\")\n",
-        )
-
-        fun jsonTypeName(name: String) = RawElement("@$ANNOTATION.JsonTypeName(\"$name\")\n")
+        val jsonTypeInfo = RawElement("@$ANNOTATION.JsonTypeInfo(use = $ANNOTATION.JsonTypeInfo.Id.DEDUCTION)\n")
     }
 }

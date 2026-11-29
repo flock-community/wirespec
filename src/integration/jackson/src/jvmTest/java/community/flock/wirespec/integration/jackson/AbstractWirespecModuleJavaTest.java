@@ -1,5 +1,7 @@
 package community.flock.wirespec.integration.jackson;
 
+import community.flock.wirespec.integration.jackson.java.generated.model.Cat;
+import community.flock.wirespec.integration.jackson.java.generated.model.Dog;
 import community.flock.wirespec.integration.jackson.java.generated.model.IntRefinedLowerAndUpper;
 import community.flock.wirespec.integration.jackson.java.generated.model.IntRefinedLowerBound;
 import community.flock.wirespec.integration.jackson.java.generated.model.IntRefinedNoBound;
@@ -8,6 +10,8 @@ import community.flock.wirespec.integration.jackson.java.generated.model.NumberR
 import community.flock.wirespec.integration.jackson.java.generated.model.NumberRefinedLowerBound;
 import community.flock.wirespec.integration.jackson.java.generated.model.NumberRefinedNoBound;
 import community.flock.wirespec.integration.jackson.java.generated.model.NumberRefinedUpperBound;
+import community.flock.wirespec.integration.jackson.java.generated.model.Owner;
+import community.flock.wirespec.integration.jackson.java.generated.model.Pet;
 import community.flock.wirespec.integration.jackson.java.generated.model.StringRefined;
 import community.flock.wirespec.integration.jackson.java.generated.model.StringRefinedRegex;
 import community.flock.wirespec.integration.jackson.java.generated.model.Todo;
@@ -16,7 +20,10 @@ import community.flock.wirespec.integration.jackson.java.generated.model.TodoId;
 import community.flock.wirespec.integration.jackson.java.generated.model.TypeWithAllRefined;
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 /**
  * Shared fixtures, expected JSON and assertions for the Wirespec Jackson Java module,
@@ -73,6 +80,13 @@ public abstract class AbstractWirespecModuleJavaTest {
               "numberRefinedLowerAndUpper" : 4.0
             }""";
 
+    protected final Owner owner = new Owner("Jerre", List.of(new Cat("Tom", 9L), new Dog("Rex", "Boxer")));
+
+    protected final String ownerJson =
+            //language=json
+            """
+            {"name":"Jerre","pets":[{"name":"Tom","lives":9},{"name":"Rex","breed":"Boxer"}]}""";
+
     /** Pretty-print {@code value} as JSON using the module under test. */
     protected abstract String serialize(Object value) throws Exception;
 
@@ -97,5 +111,18 @@ public abstract class AbstractWirespecModuleJavaTest {
     @Test
     public void deserializeJavaRefined2() throws Exception {
         assertEquals(typeWithAllRefined, deserialize(typeJson, TypeWithAllRefined.class));
+    }
+
+    @Test
+    public void serializeJavaUnionWithoutTypeProperty() throws Exception {
+        String json = serialize(owner);
+        assertFalse(json.contains("\"type\""));
+        assertEquals(owner, deserialize(json, Owner.class));
+    }
+
+    @Test
+    public void deserializeJavaUnionByItsFields() throws Exception {
+        assertEquals(owner, deserialize(ownerJson, Owner.class));
+        assertEquals(new Cat("Tom", 9L), deserialize("{\"name\":\"Tom\",\"lives\":9}", Pet.class));
     }
 }

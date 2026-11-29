@@ -62,17 +62,17 @@ class JacksonExtensionTest {
     }
 
     @Test
-    fun `Kotlin unions get JsonTypeInfo`() {
+    fun `Kotlin unions are deduced from their fields`() {
         val union = kotlin().file("UserAccount.kt")
-        assertContains(union, "@com.fasterxml.jackson.annotation.JsonTypeInfo(")
-        assertContains(union, """property = "type")""")
+        assertContains(union, "@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.DEDUCTION)")
+        assertFalse("property =" in union, "Unions should not get a property that names the member")
         assertContains(union, "sealed interface UserAccount")
     }
 
     @Test
-    fun `Kotlin union members get JsonTypeName and JsonProperty`() {
+    fun `Kotlin union members get JsonProperty but no JsonTypeName`() {
         val member = kotlin().file("UserAccountPassword.kt")
-        assertContains(member, """@com.fasterxml.jackson.annotation.JsonTypeName("UserAccountPassword")""")
+        assertFalse("JsonTypeName" in member, "Union members should not get a @JsonTypeName annotation")
         assertContains(member, """@com.fasterxml.jackson.annotation.JsonProperty("username") val username: String""")
     }
 
@@ -91,17 +91,17 @@ class JacksonExtensionTest {
     }
 
     @Test
-    fun `Java unions get JsonTypeInfo`() {
+    fun `Java unions are deduced from their fields`() {
         val union = java().file("UserAccount.java")
-        assertContains(union, "@com.fasterxml.jackson.annotation.JsonTypeInfo(")
-        assertContains(union, """property = "type")""")
+        assertContains(union, "@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.DEDUCTION)")
+        assertFalse("property =" in union, "Unions should not get a property that names the member")
         assertContains(union, "sealed interface UserAccount")
     }
 
     @Test
-    fun `Java union members get JsonTypeName and JsonProperty`() {
+    fun `Java union members get JsonProperty but no JsonTypeName`() {
         val member = java().file("UserAccountPassword.java")
-        assertContains(member, """@com.fasterxml.jackson.annotation.JsonTypeName("UserAccountPassword")""")
+        assertFalse("JsonTypeName" in member, "Union members should not get a @JsonTypeName annotation")
         assertContains(member, """@com.fasterxml.jackson.annotation.JsonProperty("username") String username""")
     }
 
