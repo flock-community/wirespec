@@ -79,7 +79,7 @@ The union type has no discriminator: a `TodoCreated` is written to JSON with its
 TypeScript cannot tell the members apart with a `switch`. The
 [Jackson](../integration/integration-jackson.mdx#unions) and
 [kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx#unions) integrations for Java and Kotlin
-and the [Serde](../integration/integration-rust-serde.mdx#unions) integration for Rust write a union the same way.
+and the [Rust Serde](../integration/integration-rust-serde.mdx#unions) integration write a union the same way.
 You tell the members apart in your own code, on top of the generated types, with a field of the contract. Take this
 contract:
 
