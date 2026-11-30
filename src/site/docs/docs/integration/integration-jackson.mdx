@@ -153,11 +153,6 @@ the member whose fields the JSON has:
 - Members with the same fields cannot be told apart, and reading such a union fails. Give the members a field of
   their own.
 
-:::warning
-Before, the extension wrote the name of the member into a `type` property. That property is gone: JSON written
-by an older version is only read when the mapper ignores unknown properties.
-:::
-
 The extension works for the **Java** and **Kotlin** targets and runs as part of the IR pipeline. It is bundled with
 every Wirespec plugin as `Jackson`. Disable shared-code emission (`shared = false`) so the Wirespec runtime classes
 come from the `wirespec-jvm` dependency, then register it with `extensionClasses`: by name in Maven, by class in

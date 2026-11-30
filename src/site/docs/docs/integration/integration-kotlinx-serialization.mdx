@@ -71,10 +71,10 @@ untouched; only the top-level models are annotated.
 
 ## Unions
 
-A plain `@Serializable` on a sealed interface writes the name of the member into a `type` property. The generated
-serializer leaves it out, like the [TypeScript emitter](../emitters/emitters-typescript.mdx#union) does: a union is
-written as its member, so the JSON does not say which member it is. When the serializer reads a union, it tries the
-members in the order of the contract and takes the first one the JSON fits:
+The generated serializer writes a union as its member, like the
+[TypeScript emitter](../emitters/emitters-typescript.mdx#union) does, so the JSON does not say which member it is.
+When the serializer reads a union, it tries the members in the order of the contract and takes the first one the
+JSON fits:
 
 - By default, kotlinx.serialization rejects a property that a member does not know. So with `type Pet = Cat | Dog`,
   where a `Cat` has a `lives` and a `Dog` a `breed`, `{"name":"Tom","lives":9}` is read as a `Cat`.
@@ -83,11 +83,6 @@ members in the order of the contract and takes the first one the JSON fits:
 - Members with the same fields cannot be told apart: the first one is always read. Give the members a required
   field of their own.
 - The serializer reads JSON only. Writing works in every format.
-
-:::warning
-Before, the extension wrote the name of the member into a `type` property. That property is gone: JSON written
-by an older version is only read with `ignoreUnknownKeys = true`.
-:::
 
 ## Setup
 
