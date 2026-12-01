@@ -77,18 +77,15 @@ class KotlinxSerializationExtensionTest {
     }
 
     @Test
-    fun `Should annotate unions with a serializer that writes no type property`() {
+    fun `Should annotate unions with Serializable but no SerialName`() {
         val union = emit().single { it.file.endsWith("UserAccount.kt") }.result
 
         assertContains(
             union,
-            """@kotlinx.serialization.Serializable(with = UserAccountSerializer::class)
+            """@kotlinx.serialization.Serializable
             |public sealed interface UserAccount
-            |public object UserAccountSerializer : kotlinx.serialization.KSerializer<UserAccount> {
             """.trimMargin(),
         )
-        assertContains(union, "is UserAccountPassword -> encoder.encodeSerializableValue(kotlinx.serialization.serializer<UserAccountPassword>(), value)")
-        assertContains(union, "is UserAccountToken -> encoder.encodeSerializableValue(kotlinx.serialization.serializer<UserAccountToken>(), value)")
         assertFalse("@kotlinx.serialization.SerialName" in union, "Unions should not get a @SerialName annotation")
     }
 

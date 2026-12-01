@@ -21,9 +21,7 @@ The extension annotates the top-level model declarations of each generated Kotli
 
 - records and refined types get `@Serializable` and `@SerialName("<wirespec name>")`
 - refined types are emitted as `@JvmInline value class`, so they serialize as their bare value
-- `enum` types get `@Serializable`
-- `union` types get `@Serializable(with = <Union>Serializer::class)`, with a generated serializer that writes a
-  member as it is, without a property that names it. See [Unions](#unions).
+- `union` and `enum` types get `@Serializable`
 
 For example, this definition:
 
@@ -51,10 +49,8 @@ data class Todo(
 @kotlin.jvm.JvmInline
 value class TodoId(/* ... */)
 
-@kotlinx.serialization.Serializable(with = UserAccountSerializer::class)
+@kotlinx.serialization.Serializable
 sealed interface UserAccount
-
-object UserAccountSerializer : kotlinx.serialization.KSerializer<UserAccount> { /* ... */ }
 ```
 
 Because `TodoId` is a value class, kotlinx.serialization flattens it to the wrapped value:
@@ -68,21 +64,6 @@ kotlinx.serialization runtime — no imports are added.
 Endpoint-internal structs (the `Path`, `Request`, `Response` types nested inside an endpoint) are left
 untouched; only the top-level models are annotated.
 :::
-
-## Unions
-
-The generated serializer writes a union as its member, like the
-[TypeScript emitter](../emitters/emitters-typescript.mdx#union) does, so the JSON does not say which member it is.
-When the serializer reads a union, it tries the members in the order of the contract and takes the first one the
-JSON fits:
-
-- By default, kotlinx.serialization rejects a property that a member does not know. So with `type Pet = Cat | Dog`,
-  where a `Cat` has a `lives` and a `Dog` a `breed`, `{"name":"Tom","lives":9}` is read as a `Cat`.
-- With `ignoreUnknownKeys = true`, a member also fits the JSON of another member that has all its required fields.
-  Put the member with the most required fields first.
-- Members with the same fields cannot be told apart: the first one is always read. Give the members a required
-  field of their own.
-- The serializer reads JSON only. Writing works in every format.
 
 ## Setup
 

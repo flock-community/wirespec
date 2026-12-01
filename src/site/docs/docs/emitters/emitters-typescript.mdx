@@ -77,9 +77,10 @@ A union becomes a union type of its members:
 
 The union type has no discriminator: a `TodoCreated` is written to JSON with its own fields and nothing else. So
 TypeScript cannot tell the members apart with a `switch`. The
-[Jackson](../integration/integration-jackson.mdx#unions) and
-[kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx#unions) integrations for Java and Kotlin
-and the [Rust Serde](../integration/integration-rust-serde.mdx#unions) integration write a union the same way.
+[Jackson](../integration/integration-jackson.mdx#unions) integration for Java and Kotlin and the
+[Rust Serde](../integration/integration-rust-serde.mdx#unions) integration write a union the same way. The
+[kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx) integration leaves a union to the
+default of kotlinx.serialization for a sealed interface, which adds a class discriminator.
 You tell the members apart in your own code, on top of the generated types, with a field of the contract. Take this
 contract:
 
