@@ -77,15 +77,18 @@ class KotlinxSerializationExtensionTest {
     }
 
     @Test
-    fun `Should annotate unions with Serializable but no SerialName`() {
+    fun `Should annotate unions with a JsonContentPolymorphicSerializer`() {
         val union = emit().single { it.file.endsWith("UserAccount.kt") }.result
 
         assertContains(
             union,
-            """@kotlinx.serialization.Serializable
+            """@kotlinx.serialization.Serializable(with = UserAccountSerializer::class)
             |public sealed interface UserAccount
+            |public object UserAccountSerializer : kotlinx.serialization.json.JsonContentPolymorphicSerializer<UserAccount>(UserAccount::class) {
             """.trimMargin(),
         )
+        assertContains(union, """keys.containsAll(listOf<String>("username", "password")) -> UserAccountPassword.serializer()""")
+        assertContains(union, """keys.containsAll(listOf<String>("token")) -> UserAccountToken.serializer()""")
         assertFalse("@kotlinx.serialization.SerialName" in union, "Unions should not get a @SerialName annotation")
     }
 

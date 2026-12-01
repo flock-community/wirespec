@@ -95,10 +95,9 @@ the members in the order of the contract and takes the first one the JSON fits:
 - Members with the same required fields cannot be told apart: the `Message` above is always read as a
   `UserMessage`. Give the members a required field of their own, or look at a field such as `role` after reading.
 
-The [Jackson](./integration-jackson.mdx#unions) integration writes a union the same way, so each of the two reads
-a union that the other writes. The [kotlinx.serialization](./integration-kotlinx-serialization.mdx) integration leaves
-a union to the default of kotlinx.serialization for a sealed interface, which adds a class discriminator, so it does
-not read a union that Rust or Jackson writes.
+The [Jackson](./integration-jackson.mdx#unions) and
+[kotlinx.serialization](./integration-kotlinx-serialization.mdx#unions) integrations write a union the same way, so
+each of them reads a union that another one writes.
 
 ## Setup
 
