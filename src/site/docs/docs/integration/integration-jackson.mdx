@@ -98,17 +98,15 @@ imports accordingly.
 
 Instead of (or in addition to) registering the runtime module, you can let Wirespec write the Jackson
 annotations directly into the generated code. This integration ships an
-[IR extension](../plugins/plugins.md#ir-extensions) that adds the annotations during compilation, so
-polymorphic `union` types round-trip without any extra mapper configuration.
+[IR extension](../plugins/plugins.md#ir-extensions) that adds the annotations during compilation, so Jackson
+can read and write a `union`.
 
 The extension annotates the top-level model declarations of each generated file:
 
 - record fields get `@JsonProperty("<wirespec name>")`, preserving the original field name even when the
   emitter has to sanitize a reserved keyword.
-- `union` types get `@JsonTypeInfo(... property = "type")`, and each union member gets
-  `@JsonTypeName("<wirespec name>")`, so polymorphic values round-trip through a `type` discriminator.
-  Subtypes are resolved from the sealed hierarchy that the Java (`permits`) and Kotlin (`sealed interface`)
-  emitters generate.
+- `union` types get `@JsonTypeInfo(use = DEDUCTION)`: a member is written as it is, without a property that
+  names it, like the [TypeScript emitter](../emitters/emitters-typescript.mdx#union) does. See [Unions](#unions).
 
 For example, this definition:
 
@@ -129,11 +127,8 @@ data class Todo(
   @com.fasterxml.jackson.annotation.JsonProperty("name") val name: String,
 )
 
-@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME, include = com.fasterxml.jackson.annotation.JsonTypeInfo.As.PROPERTY, property = "type")
+@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.DEDUCTION)
 sealed interface UserAccount
-
-@com.fasterxml.jackson.annotation.JsonTypeName("UserAccountPassword")
-data class UserAccountPassword(/* ... */)
 ```
 
 The annotations are emitted fully qualified against `com.fasterxml.jackson.annotation` (shared by Jackson 2
@@ -144,6 +139,19 @@ dependency-free apart from the jackson-annotations runtime — no imports are ad
 Endpoint-internal structs (the `Path`, `Request`, `Response` types nested inside an endpoint) are left
 untouched; only the top-level models are annotated.
 :::
+
+### Unions
+
+A union is written as its member, so the JSON does not say which member it is. When Jackson reads a union, it takes
+the member whose fields the JSON has:
+
+- The members are the classes of the sealed hierarchy that the Java (`permits`) and Kotlin (`sealed interface`)
+  emitters generate. Jackson 3 and the Kotlin module find them. For Java on Jackson 2, register
+  `WirespecModuleJava`, which tells Jackson the classes a sealed interface permits.
+- Jackson tells the members apart by the names of their fields. With `type Pet = Cat | Dog`, where a `Cat` has a
+  `lives` and a `Dog` a `breed`, `{"name":"Tom","lives":9}` is read as a `Cat`.
+- Members with the same fields cannot be told apart, and reading such a union fails. Give the members a field of
+  their own.
 
 The extension works for the **Java** and **Kotlin** targets and runs as part of the IR pipeline. It is bundled with
 every Wirespec plugin as `Jackson`. Disable shared-code emission (`shared = false`) so the Wirespec runtime classes

@@ -13,8 +13,11 @@ import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.cfg.MapperConfig;
 import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import com.fasterxml.jackson.databind.introspect.Annotated;
 import com.fasterxml.jackson.databind.introspect.AnnotatedMethod;
 import com.fasterxml.jackson.databind.introspect.AnnotatedParameter;
+import com.fasterxml.jackson.databind.introspect.NopAnnotationIntrospector;
+import com.fasterxml.jackson.databind.jsontype.NamedType;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import community.flock.wirespec.emitters.java.JavaEmitter;
@@ -64,6 +67,25 @@ public class WirespecModuleJava extends SimpleModule {
         setNamingStrategy(new JavaReservedKeywordNamingStrategy());
     }
 
+    @Override
+    public void setupModule(SetupContext context) {
+        super.setupModule(context);
+        context.insertAnnotationIntrospector(new SealedSubtypeIntrospector());
+    }
+
+    /**
+     * Tells Jackson the members of a union: the classes its sealed interface permits. Jackson 2 does not read
+     * {@code permits} itself, where Jackson 3 does, so without this it cannot read a union.
+     */
+    static class SealedSubtypeIntrospector extends NopAnnotationIntrospector {
+        @Override
+        public List<NamedType> findSubtypes(Annotated a) {
+            Class<?> type = a.getRawType();
+            return type != null && type.isSealed()
+                    ? Arrays.stream(type.getPermittedSubclasses()).map(NamedType::new).toList()
+                    : List.of();
+        }
+    }
 
     /**
      * Serializer that flattens any Wirespec.Refined wrapped String value during serialization.
