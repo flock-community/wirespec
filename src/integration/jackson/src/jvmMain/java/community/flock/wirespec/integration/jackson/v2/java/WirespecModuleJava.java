@@ -83,7 +83,7 @@ public class WirespecModuleJava extends SimpleModule {
             Class<?> type = a.getRawType();
             return type != null && type.isSealed()
                     ? Arrays.stream(type.getPermittedSubclasses()).map(NamedType::new).toList()
-                    : null;
+                    : List.of();
         }
     }
 
