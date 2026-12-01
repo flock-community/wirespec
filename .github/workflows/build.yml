@@ -300,6 +300,7 @@ jobs:
           - gradle-kotest
           - npm-typescript
           - rust-petstore
+          - rust-typescript-unions
           - scala-zio
 
     steps:

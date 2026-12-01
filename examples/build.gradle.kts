@@ -119,6 +119,11 @@ subprojects {
         mustRunAfter(publishToMavenLocal)
     }
 
+    fun Exec.withCargo() {
+        dependsOn(installCargo)
+        environment("PATH", "$cargoBin${File.pathSeparator}${System.getenv("PATH").orEmpty()}")
+    }
+
     // Cleaning deletes an example's build output directly: starting Maven, npm, cargo or sbt
     // only to delete a directory is slow.
     fun deleteOutputs(outputs: List<String>) = tasks.register<Delete>("cleanExample") {
@@ -151,18 +156,19 @@ subprojects {
                 it.configure { mustRunAfter(":src:plugin:npm:jsNodeProductionLibraryDistribution") }
             }
             val format = execExample("formatExample", "npm", "run", "format").also { it.configure { dependsOn(install) } }
-            execExample("buildExample", "npm", "run", "build").configure { dependsOn(format) }
+            // an example with a Rust server next to its npm package builds that server from an npm script
+            val rustServer = projectDir.resolve("server/Cargo.toml").exists()
+            execExample("buildExample", "npm", "run", "build").configure {
+                dependsOn(format)
+                if (rustServer) withCargo()
+            }
             // `npm run clean` also removes node_modules, but that holds dependencies, not build output
-            deleteOutputs(listOf("src/gen", "lib"))
+            deleteOutputs(listOf("src/gen", "lib", "client/gen", "server/src/generated", "server/target"))
         }
 
         projectDir.resolve("Cargo.toml").exists() -> {
-            fun cargoExample(name: String, vararg args: String) = execExample(name, "cargo", *args).also { task ->
-                task.configure {
-                    dependsOn(installCargo)
-                    environment("PATH", "$cargoBin${File.pathSeparator}${System.getenv("PATH").orEmpty()}")
-                }
-            }
+            fun cargoExample(name: String, vararg args: String) =
+                execExample(name, "cargo", *args).also { it.configure { withCargo() } }
             val generate = execExample("generateExample", "bash", "gen.sh")
             val cargoBuild = cargoExample("cargoBuild", "build").also { it.configure { dependsOn(generate) } }
             val cargoTest = cargoExample("cargoTest", "test").also { it.configure { dependsOn(cargoBuild) } }

@@ -1,0 +1,4 @@
+node_modules
+client/gen
+server/target
+server/src/generated

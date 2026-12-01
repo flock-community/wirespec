@@ -1,0 +1,25 @@
+{
+  "name": "rust-typescript-unions",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm run generate && npm run compile && npm test",
+    "compile": "npm run compile:client && npm run compile:server",
+    "compile:client": "tsc",
+    "compile:server": "cargo build --manifest-path server/Cargo.toml",
+    "format": "npx --yes prettier --write --ignore-unknown .",
+    "generate": "npm run generate:client && npm run generate:server",
+    "generate:client": "wirespec compile -i ./wirespec -o ./client/gen -l TypeScript --shared",
+    "generate:server": "wirespec compile -i ./wirespec -o ./server/src/generated -l Rust -p '' --shared -e RustSerde",
+    "server": "cargo run --manifest-path server/Cargo.toml",
+    "test": "vitest --run"
+  },
+  "license": "Apache-2.0",
+  "description": "A Rust server and a TypeScript client that share a Wirespec contract with unions",
+  "devDependencies": {
+    "@flock/wirespec": "file://../../src/plugin/npm/build/dist/js/productionLibrary",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.2",
+    "vitest": "^3.2.4"
+  }
+}
