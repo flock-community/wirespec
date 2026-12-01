@@ -18,7 +18,7 @@ class JacksonExtensionUnionTest {
         //language=json
         """
         |{
-        |  "name": "Jerre",
+        |  "name": "Alice",
         |  "pets": [
         |    { "name": "Tom", "lives": 9 },
         |    { "name": "Rex", "breed": "Boxer" }
@@ -28,7 +28,7 @@ class JacksonExtensionUnionTest {
 
     private val catJson = """{"name":"Tom","lives":9}"""
 
-    private val owner = Owner(name = "Jerre", pets = listOf(Cat("Tom", 9), Dog("Rex", "Boxer")))
+    private val owner = Owner(name = "Alice", pets = listOf(Cat("Tom", 9), Dog("Rex", "Boxer")))
 
     private val jackson2 = ObjectMapper().registerKotlinModule()
     private val jackson3 = jsonMapper { addModule(kotlinModule()) }

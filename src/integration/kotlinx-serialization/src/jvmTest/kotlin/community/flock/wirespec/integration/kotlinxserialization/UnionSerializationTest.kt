@@ -14,10 +14,10 @@ import kotlin.test.assertFailsWith
 
 class UnionSerializationTest {
 
-    private val owner = Owner(name = "Jerre", pets = listOf(Cat("Tom", 9), Dog("Rex", "Boxer"), Dog("Max", null)))
+    private val owner = Owner(name = "Alice", pets = listOf(Cat("Tom", 9), Dog("Rex", "Boxer"), Dog("Max", null)))
 
     private val json =
-        """{"name":"Jerre","pets":[{"name":"Tom","lives":9},{"name":"Rex","breed":"Boxer"},{"name":"Max","breed":null}]}"""
+        """{"name":"Alice","pets":[{"name":"Tom","lives":9},{"name":"Rex","breed":"Boxer"},{"name":"Max","breed":null}]}"""
 
     @Test
     fun `Should write a union member without a type property`() {

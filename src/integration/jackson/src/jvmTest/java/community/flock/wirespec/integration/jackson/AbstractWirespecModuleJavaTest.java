@@ -80,12 +80,12 @@ public abstract class AbstractWirespecModuleJavaTest {
               "numberRefinedLowerAndUpper" : 4.0
             }""";
 
-    protected final Owner owner = new Owner("Jerre", List.of(new Cat("Tom", 9L), new Dog("Rex", "Boxer")));
+    protected final Owner owner = new Owner("Alice", List.of(new Cat("Tom", 9L), new Dog("Rex", "Boxer")));
 
     protected final String ownerJson =
             //language=json
             """
-            {"name":"Jerre","pets":[{"name":"Tom","lives":9},{"name":"Rex","breed":"Boxer"}]}""";
+            {"name":"Alice","pets":[{"name":"Tom","lives":9},{"name":"Rex","breed":"Boxer"}]}""";
 
     /** Pretty-print {@code value} as JSON using the module under test. */
     protected abstract String serialize(Object value) throws Exception;
