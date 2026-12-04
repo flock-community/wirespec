@@ -247,7 +247,7 @@ public open class RustEmitter(
         .withSelfReceivers()
         .withImports(channel.importReferences().toImports("super::super::model::"))
 
-    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().let { file ->
+    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().withSendFutures().let { file ->
         file.copy(
             elements = rpc.importReferences().toImports("super::super::model::") + file.elements.map { element ->
                 if (element is Namespace) element.copy(elements = element.elements.withStructDerives()) else element

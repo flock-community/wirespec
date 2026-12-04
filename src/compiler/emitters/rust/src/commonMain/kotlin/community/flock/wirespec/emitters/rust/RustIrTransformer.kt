@@ -385,18 +385,20 @@ internal fun <T : Element> T.withEncodedPathSegments(): T = transform {
 }
 
 /**
- * The futures of `Handler` and `Call` are `Send`, so a server on a multi-threaded runtime can serve them and a caller
+ * The futures of `Handler`, `Call` and an RPC `Service` are `Send`, so a server on a multi-threaded runtime can serve them and a caller
  * can spawn them. An implementation can still be an `async fn`.
  */
 internal fun <T : Element> T.withSendFutures(): T = transform {
     matchingElements<Interface> { iface ->
-        if (iface.name == Name.of("Handler") || iface.name == Name.of("Call")) {
-            iface.copy(elements = iface.elements.map { if (it is LanguageFunction) it.copy(isAsync = false, returnType = it.returnType?.sendFuture()) else it })
+        if (iface.name in asyncInterfaces) {
+            iface.copy(elements = iface.elements.map { if (it is LanguageFunction) it.copy(isAsync = false, returnType = (it.returnType ?: LanguageType.Unit).sendFuture()) else it })
         } else {
             iface
         }
     }
 }
+
+private val asyncInterfaces = listOf("Handler", "Call", "Service").map(Name::of)
 
 private fun LanguageType.sendFuture(): LanguageType = LanguageType.Custom(Name(listOf("impl std::future::Future<Output = ${code()}> + Send")))
 
