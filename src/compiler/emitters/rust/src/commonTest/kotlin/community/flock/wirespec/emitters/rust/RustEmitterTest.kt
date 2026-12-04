@@ -176,7 +176,7 @@ class RustEmitterTest {
         endpoint shouldContain "(String::from(\"tags\"), Some(write_params(&request.queries.tags, serialization)))"
         endpoint shouldContain "request.headers.note_id.as_ref().map(|it| write_param(it, serialization))"
         endpoint shouldContain "present(request.queries.get(\"filter\")).as_ref().map(|it| read_body_param(it, serialization, String::from(\"filter\")))"
-        endpoint shouldContain "present(request.queries.get(\"tags\")).as_ref().map(|it| read_params(it, serialization, String::from(\"tags\")))"
+        endpoint shouldContain "request.queries.get(\"tags\").as_ref().map(|it| read_params(it, serialization, String::from(\"tags\"))).transpose()?.unwrap_or(Vec::<NoteId>::new())"
     }
 
     @Test

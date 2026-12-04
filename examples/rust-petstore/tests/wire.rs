@@ -205,6 +205,20 @@ fn a_required_parameter_that_is_missing_or_has_no_value_is_missing() {
 }
 
 #[test]
+fn an_empty_list_parameter_reads_back_as_an_empty_list() {
+    let request = post_note::Request::new(Role::USER, vec![], None, message_id(), None, note("n"));
+
+    let raw = PostNote::to_raw_request(&Text, request.clone());
+
+    assert!(raw.queries["roles"].is_empty());
+    assert_eq!(PostNote::from_raw_request(&Text, raw.clone()), Ok(request.clone()));
+
+    let mut left_out = raw;
+    left_out.queries.remove("roles");
+    assert_eq!(PostNote::from_raw_request(&Text, left_out), Ok(request));
+}
+
+#[test]
 fn an_absent_optional_parameter_is_left_out() {
     let raw = GetCalendar::to_raw_request(&Text, get_calendar::Request::new(None, None));
     assert!(raw.queries.is_empty());

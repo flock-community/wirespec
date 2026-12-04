@@ -6,6 +6,7 @@ import community.flock.wirespec.compiler.core.ir.Expression
 import community.flock.wirespec.compiler.core.ir.FunctionCall
 import community.flock.wirespec.compiler.core.ir.IR
 import community.flock.wirespec.compiler.core.ir.Literal
+import community.flock.wirespec.compiler.core.ir.LiteralList
 import community.flock.wirespec.compiler.core.ir.LiteralMap
 import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.ir.NullCheck
@@ -69,11 +70,23 @@ internal fun <T : Element> T.withParameterFunctions(): T = transform {
 
 private fun Expression.isParameterDeserialization(): Boolean = this is FunctionCall && name.snakeCase() == "deserialize_param"
 
-/** A parameter with an empty list of values is absent, as it is when its key is missing. */
-private fun NullCheck.toPresentParameter(): NullCheck = copy(
-    expression = FunctionCall(name = Name.of("present"), arguments = mapOf(Name.of("values") to expression)),
-    body = (body as FunctionCall).toParameterFunction(expression.parameterName()),
-)
+/**
+ * A single parameter with an empty list of values is absent, as it is when its key is missing. A list parameter with
+ * an empty list of values is an empty list, and a transport may leave an empty list out, so a required list without
+ * its key is empty as well.
+ */
+private fun NullCheck.toPresentParameter(): NullCheck = (body as FunctionCall).let { body ->
+    when (val list = body.typeArguments.single() as? LanguageType.Array) {
+        null -> copy(
+            expression = FunctionCall(name = Name.of("present"), arguments = mapOf(Name.of("values") to expression)),
+            body = body.toParameterFunction(expression.parameterName()),
+        )
+        else -> copy(
+            body = body.toParameterFunction(expression.parameterName()),
+            alternative = alternative?.let { LiteralList(values = emptyList(), type = list.elementType) },
+        )
+    }
+}
 
 private fun Expression.parameterName(): Expression? = ((this as? ArrayIndexCall)?.index as? Literal)
 
