@@ -56,7 +56,7 @@ private val serializationFunctions = setOf(
     "deserialize_path",
     "deserialize_param",
     "deserialize_body",
-)
+) + writtenParameterFunctions + readParameterFunctions
 
 internal fun String.toSnakeCase(): String = Name.of(this).snakeCase()
 
@@ -335,7 +335,7 @@ private fun Expression.orReturnError(): FunctionCall = FunctionCall(receiver = t
 
 private fun Expression.isDeserialization(): Boolean = this is FunctionCall && name.snakeCase() in deserializationFunctions
 
-private val deserializationFunctions = setOf("deserialize_path", "deserialize_param", "deserialize_body")
+private val deserializationFunctions = setOf("deserialize_path", "deserialize_param", "deserialize_body") + readParameterFunctions
 
 private val returnedErrors: Transformer = transformer {
     statementAndExpression { statement, transformer ->
@@ -363,7 +363,7 @@ private fun Expression.orMissing(alternative: Expression?, missing: String): Sta
         }
     }
 
-private fun Expression.missing(): String = ((this as? ArrayIndexCall)?.index as? Literal)?.value
+private fun Expression.missing(): String = ((parameterLookup() as? ArrayIndexCall)?.index as? Literal)?.value
     ?.let { "$ERROR::MissingParameter(String::from(\"$it\"))" }
     ?: "$ERROR::MissingBody"
 

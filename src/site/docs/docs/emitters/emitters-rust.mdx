@@ -120,10 +120,12 @@ return a `Result` with a `WirespecError`, and do not panic:
 | `WirespecError`              | When                                                                                        |
 |------------------------------|---------------------------------------------------------------------------------------------|
 | `MissingPathSegment(index)`  | The path is shorter than the path of the endpoint                                           |
-| `MissingParameter(name)`     | A required query parameter or header is missing                                             |
+| `MissingParameter(name)`     | A required query parameter or header is missing, or has no value                            |
 | `MissingBody`                | The request or response has no body, and the contract has one                               |
 | `UnexpectedStatus(response)` | The response has a status the contract does not list; it holds the whole response           |
 | `Deserialization(message)`   | A path segment is not percent-encoded, or a deserializer you provide could not read a value |
+
+The `Deserialization` of a query parameter or header starts with `parameter <name>: `.
 | `Transport(message)`         | The `Transportation` you provide could not send the request                                 |
 
 The deserializers and the `Transportation` you provide return a `Result` as well, so they can report the last two. A
@@ -140,9 +142,12 @@ A call of a client returns the same `Result`: the server could not be reached, i
 contract does not list, or its response could not be read.
 
 A path parameter is written with `Display` and read with `FromStr`, and its segment of the `RawRequest` path is
-percent-encoded: a transport sends the segments as they are. An optional query parameter or header without a value
-is left out of the raw request. For the bodies you provide a `BodySerializer` and a `BodyDeserializer`: the models
-have no serialization of their own. The
+percent-encoded: a transport sends the segments as they are. Query parameters and headers are written with `Display`
+and read with `FromStr` too, one value at a time: a list such as `String[]` has a value per item. Every primitive,
+refined type and enum has both. A parameter of another type, such as a `type`, is written and read with the body
+serializer. An optional parameter without a value is left out of the raw request, and when one is read, a key with
+an empty list of values is absent, as a missing key is. For the bodies you provide a
+`BodySerializer` and a `BodyDeserializer`: the models have no serialization of their own. The
 [RustSerde](../integration/integration-rust-serde.mdx) extension adds it, so both can hand every body to `serde_json`.
 
 ## Channel
@@ -237,6 +242,8 @@ refers to itself, directly or through another type, is generated without end unl
 | `Serializer`, `Deserializer`, `Serialization` and their parts | Plug in the serialization of bodies, paths and parameters         |
 | `RawRequest`, `RawResponse`, `Transportation`                 | The untyped request and response, and how to send them            |
 | `parameters`, `encode_path_segment`, `decode_path_segment`    | Build the parameters and the path of a raw request                |
+| `present`                                                     | Treat a parameter with an empty list of values as absent          |
+| `write_param`, `read_param` and their list and body forms     | Write and read the values of a query parameter or header          |
 | `Generator`, `GeneratorField` and its structs                 | Generate values for the generators                                |
 | `AnyValue`                                                    | A value of type `Any`                                             |
 | `WirespecError`                                               | What can go wrong with a message from outside                     |

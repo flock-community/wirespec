@@ -112,13 +112,13 @@ get_pet_by_id::Response                                get_pet_by_id::Response
 |-------------------------------------------|--------------------------------|----------------------------------------|
 | `BodySerializer`, `BodyDeserializer`      | request and response bodies    | JSON, with `serde_json`                |
 | `PathSerializer`, `PathDeserializer`      | path parameters                | `Display` and `FromStr`                |
-| `ParamSerializer`, `ParamDeserializer`    | query parameters and headers   | one string per value, `Vec<String>`    |
+| `ParamSerializer`, `ParamDeserializer`    | query parameters and headers   | `Display` and `FromStr`, per value     |
 
 The generated code calls, for example, `serialization.serialize_body(&pet, TypeId::of::<Pet>())`. The body arrives as
 a plain `T: 'static` with no serde bound, because the generated models don't derive `Serialize`. So `Json` first has
 to work out which concrete type it got:
 
-- `petstore_types!` lists every type the Petstore sends or receives as a body or parameter. It generates `to_json` and
+- `petstore_types!` lists every type the Petstore sends or receives as a body. It generates `to_json` and
   `from_json`, which downcast the value to the right type with `std::any::Any`.
 - Every type in that list implements a small `JsonValue` trait:
   - `object!` handles structs. Wirespec renames fields to snake case (`photoUrls` becomes `photo_urls`), so the macro
@@ -136,8 +136,8 @@ This example shows the generated code without any extension. With the
 `Deserialize` under their contract names and the body arrives with a serde bound, so `serialize_body` and
 `deserialize_body` become one call to `serde_json` each, and the macros above are not needed for bodies.
 
-Query parameters and headers arrive as strings and carry no type information. `deserialize_param` therefore tries
-each value as a list, then as a string, then as a literal such as `42`.
+Query parameters and headers are written with `Display` and read with `FromStr`, one value at a time: the generated
+code joins and splits a list such as `status=available&status=sold`.
 
 ### Transportation: `src/transportation.rs`
 

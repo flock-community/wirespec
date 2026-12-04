@@ -63,10 +63,12 @@ class VerifyCaseInsensitivityTest : FunSpec({
                             ),
                             Type.String, Type.Array(Type.String)
                         ))
+                        // Rust has no text form for a type, so it reads a `Token` header with the body deserializer.
+                        val token = { iss: String -> if (isRust) "{\"iss\":\"$iss\"}" else iss }
                         arg("headers", mapOf(
                             mapOf(
-                                "TOKEN" to LiteralList(listOf(Literal("issValue", Type.String)), Type.String),
-                                "refresh-token" to LiteralList(listOf(Literal("refreshIssValue", Type.String)), Type.String)
+                                "TOKEN" to LiteralList(listOf(Literal(token("issValue"), Type.String)), Type.String),
+                                "refresh-token" to LiteralList(listOf(Literal(token("refreshIssValue"), Type.String)), Type.String)
                             ),
                             Type.String, Type.Array(Type.String)
                         ))
