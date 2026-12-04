@@ -264,7 +264,7 @@ public open class RustEmitter(
                 pub serialization: &'a S,
                 pub transportation: &'a T,
             }
-            impl<'a, S: Serialization + Sync, T: Transportation + Sync> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
+            impl<'a, S: Serialization$SYNC, T: Transportation$SYNC> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     let request = $module::Request::new($args);
                     let raw_request = $namespace::to_raw_request(self.serialization, request);
@@ -294,7 +294,7 @@ public open class RustEmitter(
             val module = endpoint.identifier.value.toSnakeCase()
             val (params, args) = endpoint.clientParameters()
             """
-            impl<S: Serialization + Sync, T: Transportation + Sync> $module::${endpoint.identifier.value}::Call for Client<S, T> {
+            impl<S: Serialization$SYNC, T: Transportation$SYNC> $module::${endpoint.identifier.value}::Call for Client<S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     ${endpoint.clientName} { serialization: &self.serialization, transportation: &self.transportation }
                         .$module($args).await
@@ -442,7 +442,7 @@ private val sharedTraits: Map<String, RawElement> = mapOf(
     """,
     "Transportation" to """
         pub trait Transportation {
-            fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>> + Send;
+            fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>>$SEND;
         }
     """,
 ).mapValues { (_, code) -> RawElement(code.trimIndent()) }

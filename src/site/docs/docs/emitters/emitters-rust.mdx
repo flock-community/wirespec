@@ -102,7 +102,8 @@ request and its responses:
   `ResponseApiError` group them per status class and per body type.
 - **Handler and Call**: `Handler` is the trait the server implements, `Call` is the trait the client implements.
   Their methods return a future that is `Send`, so a server on a multi-threaded runtime can serve them and a caller
-  can spawn them. An `async fn` implements them.
+  can spawn them. An `async fn` implements them. For a single-threaded runtime, see
+  [Futures that are not Send](#futures-that-are-not-send).
 - **Serialization**: the inner module `UpdateTodo` has the functions `to_raw_request`, `from_raw_request`,
   `to_raw_response` and `from_raw_response`. They convert between the typed request and response and the
   `RawRequest` and `RawResponse` that go over the wire, and delegate the serialization of the path, parameters,
@@ -161,7 +162,7 @@ A channel becomes a module with a `Sender` trait to publish messages and a `List
 ## RPC
 
 An RPC becomes a module with a `Service` trait to implement. Its methods return a future that is `Send`, and an
-`async fn` implements them. Because `CompleteTodo` declares an error, the service
+`async fn` implements them, unless you [opt out](#futures-that-are-not-send). Because `CompleteTodo` declares an error, the service
 returns a `Response` enum with a `Result` and an `Error` variant. Without an error, it returns the result type
 directly:
 
@@ -182,6 +183,20 @@ the whole API:
 
 ```rust wirespec file=todo/client.rs
 ```
+
+## Futures that are not Send
+
+The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, and the generated clients ask for a
+serialization and a transportation that are `Sync`. A single-threaded runtime, such as wasm in the browser, or a
+transport that holds an `Rc` cannot meet those bounds. The bundled `RustLocalFutures` extension leaves them out, so
+the traits return `impl Future<Output = ..>`:
+
+```shell
+wirespec compile -i ./wirespec -o ./src/generated -l Rust -p '' --shared -e RustLocalFutures
+```
+
+In Maven, add `RustLocalFutures` to `extensionClasses`; in Gradle, add `RustLocalFuturesExtension::class.java`. Such a
+future cannot be spawned on a multi-threaded runtime: run it with a local executor, such as `spawn_local`.
 
 ## Generator
 
