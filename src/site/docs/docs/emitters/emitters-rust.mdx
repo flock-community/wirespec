@@ -140,8 +140,9 @@ A call of a client returns the same `Result`: the server could not be reached, i
 contract does not list, or its response could not be read.
 
 A path parameter is written with `Display` and read with `FromStr`, and its segment of the `RawRequest` path is
-percent-encoded: a transport sends the segments as they are. For the bodies you provide a `BodySerializer` and a
-`BodyDeserializer`: the models have no serialization of their own. The
+percent-encoded: a transport sends the segments as they are. An optional query parameter or header without a value
+is left out of the raw request. For the bodies you provide a `BodySerializer` and a `BodyDeserializer`: the models
+have no serialization of their own. The
 [RustSerde](../integration/integration-rust-serde.mdx) extension adds it, so both can hand every body to `serde_json`.
 
 ## Channel
@@ -235,7 +236,7 @@ refers to itself, directly or through another type, is generated without end unl
 | `Method`, `Request`, `Response`, `Path`, `Queries`, `Headers` | The typed request and response of an endpoint                     |
 | `Serializer`, `Deserializer`, `Serialization` and their parts | Plug in the serialization of bodies, paths and parameters         |
 | `RawRequest`, `RawResponse`, `Transportation`                 | The untyped request and response, and how to send them            |
-| `encode_path_segment`, `decode_path_segment`                  | Encode and decode the path of a raw request                       |
+| `parameters`, `encode_path_segment`, `decode_path_segment`    | Build the parameters and the path of a raw request                |
 | `Generator`, `GeneratorField` and its structs                 | Generate values for the generators                                |
 | `AnyValue`                                                    | A value of type `Any`                                             |
 | `WirespecError`                                               | What can go wrong with a message from outside                     |

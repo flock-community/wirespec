@@ -220,6 +220,7 @@ public open class RustEmitter(
 
     override fun emit(endpoint: Endpoint): File = endpoint
         .convert()
+        .withAbsentParametersLeftOut()
         .withEncodedPathSegments()
         .flattenForRust()
         .stripWirespecPrefix()
@@ -623,6 +624,9 @@ private val sharedErrorAndServer = listOf(
     ),
     RawElement(
         """
+        pub fn parameters(entries: HashMap<String, Option<Vec<String>>>) -> HashMap<String, Vec<String>> {
+            entries.into_iter().filter_map(|(name, values)| values.map(|values| (name, values))).collect()
+        }
         pub fn encode_path_segment(segment: impl AsRef<str>) -> String {
             segment.as_ref().bytes().map(|byte| match byte {
                 b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
