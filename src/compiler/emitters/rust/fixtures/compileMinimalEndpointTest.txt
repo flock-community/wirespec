@@ -73,10 +73,10 @@ impl Response200 {
 pub mod GetTodos {
     use super::*;
     pub trait Handler {
-        async fn get_todos(&self, request: Request) -> Response;
+        fn get_todos(&self, request: Request) -> impl std::future::Future<Output = Response> + Send;
     }
     pub trait Call {
-        async fn get_todos(&self) -> std::result::Result<Response, WirespecError>;
+        fn get_todos(&self) -> impl std::future::Future<Output = std::result::Result<Response, WirespecError>> + Send;
     }
     pub fn to_raw_request(serialization: &impl Serializer, request: Request) -> RawRequest {
         return RawRequest { method: format!("{:?}", request.method), path: vec![String::from("todos")], queries: std::collections::HashMap::<String, Vec<String>>::new(), headers: std::collections::HashMap::<String, Vec<String>>::new(), body: None };
@@ -97,7 +97,7 @@ pub mod GetTodos {
                 return Ok(Response::Response200(Response200::new(response.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<Vec<TodoDto>>())).transpose()?.ok_or(WirespecError::MissingBody)?)));
             }
             _ => {
-                return Err(WirespecError::UnexpectedStatus(response.status_code));
+                return Err(WirespecError::UnexpectedStatus(response));
             }
         }
     }
@@ -118,7 +118,7 @@ pub struct GetTodosClient<'a, S: Serialization, T: Transportation> {
     pub serialization: &'a S,
     pub transportation: &'a T,
 }
-impl<'a, S: Serialization, T: Transportation> get_todos::GetTodos::Call for GetTodosClient<'a, S, T> {
+impl<'a, S: Serialization + Sync, T: Transportation + Sync> get_todos::GetTodos::Call for GetTodosClient<'a, S, T> {
     async fn get_todos(&self) -> Result<get_todos::Response, WirespecError> {
         let request = get_todos::Request::new();
         let raw_request = get_todos::GetTodos::to_raw_request(self.serialization, request);
@@ -148,7 +148,7 @@ pub struct Client<S: Serialization, T: Transportation> {
     pub serialization: S,
     pub transportation: T,
 }
-impl<S: Serialization, T: Transportation> get_todos::GetTodos::Call for Client<S, T> {
+impl<S: Serialization + Sync, T: Transportation + Sync> get_todos::GetTodos::Call for Client<S, T> {
     async fn get_todos(&self) -> Result<get_todos::Response, WirespecError> {
         GetTodosClient { serialization: &self.serialization, transportation: &self.transportation }
             .get_todos().await

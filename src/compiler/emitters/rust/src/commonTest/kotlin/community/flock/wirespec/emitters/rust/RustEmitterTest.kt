@@ -1,8 +1,10 @@
 package community.flock.wirespec.emitters.rust
 
+import arrow.core.nonEmptyListOf
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.ir.File
 import community.flock.wirespec.compiler.core.ir.Name
+import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
 import community.flock.wirespec.compiler.core.ir.generator.RustGenerator
 import community.flock.wirespec.compiler.test.CompileAnyTest
 import community.flock.wirespec.compiler.test.CompileChannelTest
@@ -20,10 +22,13 @@ import community.flock.wirespec.compiler.test.CompileRpcTest
 import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
 import community.flock.wirespec.compiler.test.compile
+import community.flock.wirespec.compiler.test.parse
+import community.flock.wirespec.compiler.utils.noLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -153,6 +158,44 @@ class RustEmitterTest {
             "channel/mod" to "pub mod cats;\n",
             "generator/mod" to "pub mod cat_generator;\n",
         )
+    }
+
+    @Test
+    fun aParameterIsWrittenByWhatItRefersToInAnotherFile() {
+        val ast = parse(
+            """
+            |endpoint GetNotes GET /notes ?{filter: Filter, tags: NoteId[]} #{`Note-Id`: NoteId?} -> {
+            |  200 -> String
+            |}
+            """.trimMargin(),
+            """
+            |type NoteId = String(/^[0-9a-f-]{36}$/g)
+            |type Filter { text: String }
+            """.trimMargin(),
+        ).shouldBeRight()
+        val endpoint = RustEmitter().emit(ast, noLogger).single { it.file.endsWith("endpoint/get_notes.rs") }.result
+
+        endpoint shouldContain "(String::from(\"filter\"), Some(write_body_param(&request.queries.filter, serialization)))"
+        endpoint shouldContain "(String::from(\"tags\"), Some(write_params(&request.queries.tags, serialization)))"
+        endpoint shouldContain "request.headers.note_id.as_ref().map(|it| write_param(it, serialization))"
+        endpoint shouldContain "present(request.queries.get(\"filter\")).as_ref().map(|it| read_body_param(it, serialization, String::from(\"filter\")))"
+        endpoint shouldContain "request.queries.get(\"tags\").as_ref().map(|it| read_params(it, serialization, String::from(\"tags\"))).transpose()?.unwrap_or(Vec::<NoteId>::new())"
+    }
+
+    @Test
+    fun localFuturesAreNotSend() {
+        val emitter = RustEmitter(emitShared = EmitShared(true)).applyExtensions(nonEmptyListOf(RustLocalFuturesExtension()))
+        val files = parse(CompileFullEndpointTest.source, CompileRpcTest.source).shouldBeRight()
+            .let { emitter.emit(it, noLogger) }
+            .associate { it.file.substringAfterLast("generated/") to it.result }
+
+        files.values.joinToString("\n").let { rust ->
+            rust shouldNotContain "> + Send"
+            rust shouldNotContain " + Sync, T: Transportation"
+        }
+        files.getValue("endpoint/put_todo.rs") shouldContain "fn put_todo(&self, request: Request) -> impl std::future::Future<Output = Response>;"
+        files.getValue("wirespec.rs") shouldContain "fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>>;"
+        files.getValue("client.rs") shouldContain "impl<S: Serialization, T: Transportation> put_todo::PutTodo::Call for Client<S, T>"
     }
 
     @Test

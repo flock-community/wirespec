@@ -43,25 +43,18 @@ fn bodies_use_the_field_names_of_the_contract() {
 }
 
 #[test]
-fn parameters_are_strings() {
-    let statuses = vec!["available".to_string(), "sold".to_string()];
+fn parameters_are_text() {
+    assert_eq!(Json.serialize_param(&5000, TypeId::of::<i32>()), "5000");
+    assert_eq!(Json.deserialize_param::<i32>("42", TypeId::of::<i32>()), Ok(42));
+    assert!(Json.deserialize_param::<i32>("forty-two", TypeId::of::<i32>()).is_err());
 
+    // A list is one value per item.
+    let request = find_pets_by_status::Request::new(vec!["available".into(), "sold".into()]);
+    let raw = find_pets_by_status::FindPetsByStatus::to_raw_request(&Json, request.clone());
+    assert_eq!(raw.queries["status"], ["available", "sold"]);
     assert_eq!(
-        Json.serialize_param(&statuses, TypeId::of::<Vec<String>>()),
-        statuses
-    );
-    assert_eq!(Json.serialize_param(&5000, TypeId::of::<i32>()), ["5000"]);
-    assert_eq!(
-        Json.deserialize_param::<Vec<String>>(&["sold".into()], TypeId::of::<Vec<String>>()),
-        Ok(vec!["sold".to_string()])
-    );
-    assert_eq!(
-        Json.deserialize_param::<String>(&["42".into()], TypeId::of::<String>()),
-        Ok("42".to_string())
-    );
-    assert_eq!(
-        Json.deserialize_param::<i32>(&["42".into()], TypeId::of::<i32>()),
-        Ok(42)
+        find_pets_by_status::FindPetsByStatus::from_raw_request(&Json, raw),
+        Ok(request)
     );
 }
 
@@ -138,15 +131,15 @@ async fn bad_input_is_an_error() {
         .unwrap();
     assert_eq!(invalid.status(), 400);
 
-    // A status the contract does not list, such as the 502 of a proxy.
+    // A status the contract does not list, such as the 502 of a proxy, keeps its body.
     let raw = RawResponse {
         status_code: 502,
         headers: HashMap::new(),
-        body: None,
+        body: Some(b"Bad Gateway".to_vec()),
     };
     assert_eq!(
-        get_pet_by_id::GetPetById::from_raw_response(&Json, raw),
-        Err(WirespecError::UnexpectedStatus(502))
+        get_pet_by_id::GetPetById::from_raw_response(&Json, raw.clone()),
+        Err(WirespecError::UnexpectedStatus(raw))
     );
 
     // A server that cannot be reached.

@@ -27,3 +27,10 @@ fi
   -l Rust \
   -p '' \
   --shared
+
+"$CLI_KEXE" compile \
+  -i "$SCRIPT_DIR/tests/wire.ws" \
+  -o "$SCRIPT_DIR/tests/generated" \
+  -l Rust \
+  -p '' \
+  --shared

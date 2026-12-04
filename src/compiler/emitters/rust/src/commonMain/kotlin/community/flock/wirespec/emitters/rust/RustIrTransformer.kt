@@ -56,7 +56,7 @@ private val serializationFunctions = setOf(
     "deserialize_path",
     "deserialize_param",
     "deserialize_body",
-)
+) + writtenParameterFunctions + readParameterFunctions
 
 internal fun String.toSnakeCase(): String = Name.of(this).snakeCase()
 
@@ -335,13 +335,13 @@ private fun Expression.orReturnError(): FunctionCall = FunctionCall(receiver = t
 
 private fun Expression.isDeserialization(): Boolean = this is FunctionCall && name.snakeCase() in deserializationFunctions
 
-private val deserializationFunctions = setOf("deserialize_path", "deserialize_param", "deserialize_body")
+private val deserializationFunctions = setOf("deserialize_path", "deserialize_param", "deserialize_body") + readParameterFunctions
 
 private val returnedErrors: Transformer = transformer {
     statementAndExpression { statement, transformer ->
         when {
             statement is ReturnStatement -> ReturnStatement(FunctionCall(name = Name(listOf("Ok")), arguments = mapOf(Name.of("value") to transformer.transformExpression(statement.expression))))
-            statement is ErrorStatement -> ReturnStatement(RawExpression("Err($ERROR::UnexpectedStatus(response.status_code))"))
+            statement is ErrorStatement -> ReturnStatement(RawExpression("Err($ERROR::UnexpectedStatus(response))"))
             statement is NullCheck && statement.body.isDeserialization() -> statement.copy(alternative = null).orMissing(statement.alternative, statement.expression.missing())
             statement is NullableMap && statement.body.isDeserialization() -> NullCheck(statement.expression, statement.body, alternative = null).orMissing(statement.alternative, statement.expression.missing())
             statement is FunctionCall && statement.isDeserialization() -> statement.copy(arguments = statement.arguments.mapValues { it.value.orMissingSegment() }).orReturnError()
@@ -363,15 +363,47 @@ private fun Expression.orMissing(alternative: Expression?, missing: String): Sta
         }
     }
 
-private fun Expression.missing(): String = ((this as? ArrayIndexCall)?.index as? Literal)?.value
+private fun Expression.missing(): String = ((parameterLookup() as? ArrayIndexCall)?.index as? Literal)?.value
     ?.let { "$ERROR::MissingParameter(String::from(\"$it\"))" }
     ?: "$ERROR::MissingBody"
 
 // A segment of the path is read by its index, which panics on a path that is too short.
 private fun Expression.orMissingSegment(): Expression = (this as? ArrayIndexCall)
     ?.takeIf { it.index is Literal }
-    ?.let { RawExpression("${it.receiver.toRawCode()}.get(${(it.index as Literal).value}).ok_or($ERROR::MissingPathSegment(${(it.index as Literal).value}))?") }
+    ?.let { RawExpression("decode_path_segment(${it.receiver.toRawCode()}.get(${(it.index as Literal).value}).ok_or($ERROR::MissingPathSegment(${(it.index as Literal).value}))?)?") }
     ?: this
+
+/** A path parameter can hold any character, so its segment is percent-encoded in the raw request. */
+internal fun <T : Element> T.withEncodedPathSegments(): T = transform {
+    statementAndExpression { statement, transformer ->
+        if (statement is FunctionCall && statement.name.snakeCase() == "serialize_path") {
+            FunctionCall(name = Name(listOf("encode_path_segment")), arguments = mapOf(Name.of("segment") to statement.transformChildren(transformer) as Expression))
+        } else {
+            statement.transformChildren(transformer)
+        }
+    }
+}
+
+/**
+ * The futures of `Handler`, `Call` and an RPC `Service` are `Send`, so a server on a multi-threaded runtime can serve them and a caller
+ * can spawn them. An implementation can still be an `async fn`.
+ */
+internal fun <T : Element> T.withSendFutures(): T = transform {
+    matchingElements<Interface> { iface ->
+        if (iface.name in asyncInterfaces) {
+            iface.copy(elements = iface.elements.map { if (it is LanguageFunction) it.copy(isAsync = false, returnType = (it.returnType ?: LanguageType.Unit).sendFuture()) else it })
+        } else {
+            iface
+        }
+    }
+}
+
+private val asyncInterfaces = listOf("Handler", "Call", "Service").map(Name::of)
+
+private fun LanguageType.sendFuture(): LanguageType = LanguageType.Custom(Name(listOf("impl std::future::Future<Output = ${code()}>$SEND")))
+
+// A type that is written out already, such as the `Result` of `orError`, has one part that the generator emits as is.
+private fun LanguageType.code(): String = (this as? LanguageType.Custom)?.takeIf { it.generics.isEmpty() && it.name.parts.size == 1 }?.name?.value() ?: rustName()
 
 internal fun <T : Element> T.injectResponseFromImpls(): T = transform {
     matchingElements<File> { file ->
