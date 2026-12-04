@@ -138,15 +138,15 @@ async fn bad_input_is_an_error() {
         .unwrap();
     assert_eq!(invalid.status(), 400);
 
-    // A status the contract does not list, such as the 502 of a proxy.
+    // A status the contract does not list, such as the 502 of a proxy, keeps its body.
     let raw = RawResponse {
         status_code: 502,
         headers: HashMap::new(),
-        body: None,
+        body: Some(b"Bad Gateway".to_vec()),
     };
     assert_eq!(
-        get_pet_by_id::GetPetById::from_raw_response(&Json, raw),
-        Err(WirespecError::UnexpectedStatus(502))
+        get_pet_by_id::GetPetById::from_raw_response(&Json, raw.clone()),
+        Err(WirespecError::UnexpectedStatus(raw))
     );
 
     // A server that cannot be reached.

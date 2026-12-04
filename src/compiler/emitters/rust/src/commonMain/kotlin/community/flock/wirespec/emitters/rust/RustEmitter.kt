@@ -588,7 +588,8 @@ private val sharedAnyValue = RawElement(
 
 /**
  * What can go wrong with a message from outside. The generated code returns the first four when it reads a raw
- * request or response. `Deserialization` and `Transport` are for the deserializers and the transport you provide.
+ * request or response. `Deserialization` and `Transport` are for the deserializers and the transport you provide. A
+ * response with a status the contract does not list is kept whole, so the caller can still read its body.
  */
 private val sharedErrorAndServer = listOf(
     RawElement(
@@ -598,7 +599,7 @@ private val sharedErrorAndServer = listOf(
             MissingPathSegment(usize),
             MissingParameter(String),
             MissingBody,
-            UnexpectedStatus(i32),
+            UnexpectedStatus(RawResponse),
             Deserialization(String),
             Transport(String),
         }
@@ -608,7 +609,7 @@ private val sharedErrorAndServer = listOf(
                     WirespecError::MissingPathSegment(index) => write!(f, "Path segment {} is missing", index),
                     WirespecError::MissingParameter(name) => write!(f, "Parameter {} is missing", name),
                     WirespecError::MissingBody => write!(f, "Body is missing"),
-                    WirespecError::UnexpectedStatus(status) => write!(f, "Cannot match response with status: {}", status),
+                    WirespecError::UnexpectedStatus(response) => write!(f, "Cannot match response with status: {}", response.status_code),
                     WirespecError::Deserialization(message) => write!(f, "Cannot deserialize: {}", message),
                     WirespecError::Transport(message) => write!(f, "Cannot transport: {}", message),
                 }

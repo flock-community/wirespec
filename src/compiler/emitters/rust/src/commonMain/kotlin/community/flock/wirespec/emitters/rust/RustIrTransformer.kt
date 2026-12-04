@@ -341,7 +341,7 @@ private val returnedErrors: Transformer = transformer {
     statementAndExpression { statement, transformer ->
         when {
             statement is ReturnStatement -> ReturnStatement(FunctionCall(name = Name(listOf("Ok")), arguments = mapOf(Name.of("value") to transformer.transformExpression(statement.expression))))
-            statement is ErrorStatement -> ReturnStatement(RawExpression("Err($ERROR::UnexpectedStatus(response.status_code))"))
+            statement is ErrorStatement -> ReturnStatement(RawExpression("Err($ERROR::UnexpectedStatus(response))"))
             statement is NullCheck && statement.body.isDeserialization() -> statement.copy(alternative = null).orMissing(statement.alternative, statement.expression.missing())
             statement is NullableMap && statement.body.isDeserialization() -> NullCheck(statement.expression, statement.body, alternative = null).orMissing(statement.alternative, statement.expression.missing())
             statement is FunctionCall && statement.isDeserialization() -> statement.copy(arguments = statement.arguments.mapValues { it.value.orMissingSegment() }).orReturnError()
