@@ -117,14 +117,14 @@ request and its responses:
 A raw request or response comes from outside, so reading it can fail. `from_raw_request` and `from_raw_response`
 return a `Result` with a `WirespecError`, and do not panic:
 
-| `WirespecError`              | When                                                                              |
-|------------------------------|-----------------------------------------------------------------------------------|
-| `MissingPathSegment(index)`  | The path is shorter than the path of the endpoint                                 |
-| `MissingParameter(name)`     | A required query parameter or header is missing                                   |
-| `MissingBody`                | The request or response has no body, and the contract has one                     |
-| `UnexpectedStatus(response)` | The response has a status the contract does not list; it holds the whole response |
-| `Deserialization(message)`   | A deserializer you provide could not read a value                                 |
-| `Transport(message)`         | The `Transportation` you provide could not send the request                       |
+| `WirespecError`              | When                                                                                        |
+|------------------------------|---------------------------------------------------------------------------------------------|
+| `MissingPathSegment(index)`  | The path is shorter than the path of the endpoint                                           |
+| `MissingParameter(name)`     | A required query parameter or header is missing                                             |
+| `MissingBody`                | The request or response has no body, and the contract has one                               |
+| `UnexpectedStatus(response)` | The response has a status the contract does not list; it holds the whole response           |
+| `Deserialization(message)`   | A path segment is not percent-encoded, or a deserializer you provide could not read a value |
+| `Transport(message)`         | The `Transportation` you provide could not send the request                                 |
 
 The deserializers and the `Transportation` you provide return a `Result` as well, so they can report the last two. A
 server answers a request that gives an error with a `400 Bad Request`:
@@ -139,8 +139,9 @@ match UpdateTodo::from_raw_request(&serialization, raw_request) {
 A call of a client returns the same `Result`: the server could not be reached, it answered with a status the
 contract does not list, or its response could not be read.
 
-A path parameter is written with `Display` and read with `FromStr`. For the bodies you provide a `BodySerializer` and
-a `BodyDeserializer`: the models have no serialization of their own. The
+A path parameter is written with `Display` and read with `FromStr`, and its segment of the `RawRequest` path is
+percent-encoded: a transport sends the segments as they are. For the bodies you provide a `BodySerializer` and a
+`BodyDeserializer`: the models have no serialization of their own. The
 [RustSerde](../integration/integration-rust-serde.mdx) extension adds it, so both can hand every body to `serde_json`.
 
 ## Channel
@@ -234,6 +235,7 @@ refers to itself, directly or through another type, is generated without end unl
 | `Method`, `Request`, `Response`, `Path`, `Queries`, `Headers` | The typed request and response of an endpoint                     |
 | `Serializer`, `Deserializer`, `Serialization` and their parts | Plug in the serialization of bodies, paths and parameters         |
 | `RawRequest`, `RawResponse`, `Transportation`                 | The untyped request and response, and how to send them            |
+| `encode_path_segment`, `decode_path_segment`                  | Encode and decode the path of a raw request                       |
 | `Generator`, `GeneratorField` and its structs                 | Generate values for the generators                                |
 | `AnyValue`                                                    | A value of type `Any`                                             |
 | `WirespecError`                                               | What can go wrong with a message from outside                     |

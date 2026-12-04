@@ -276,6 +276,22 @@ impl std::fmt::Display for WirespecError {
     }
 }
 impl std::error::Error for WirespecError {}
+pub fn encode_path_segment(segment: impl AsRef<str>) -> String {
+    segment.as_ref().bytes().map(|byte| match byte {
+        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+        _ => format!("%{:02X}", byte),
+    }).collect()
+}
+pub fn decode_path_segment(segment: impl AsRef<str>) -> Result<String, WirespecError> {
+    let invalid = || WirespecError::Deserialization(format!("{} is not a percent-encoded path segment", segment.as_ref()));
+    let hex = |byte: Option<u8>| byte.and_then(|byte| char::from(byte).to_digit(16)).ok_or_else(invalid);
+    let mut bytes = segment.as_ref().bytes();
+    let mut decoded = Vec::new();
+    while let Some(byte) = bytes.next() {
+        decoded.push(if byte == b'%' { (hex(bytes.next())? * 16 + hex(bytes.next())?) as u8 } else { byte });
+    }
+    String::from_utf8(decoded).map_err(|_| invalid())
+}
 pub trait Server {
     type Req;
     type Res;

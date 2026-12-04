@@ -220,6 +220,7 @@ public open class RustEmitter(
 
     override fun emit(endpoint: Endpoint): File = endpoint
         .convert()
+        .withEncodedPathSegments()
         .flattenForRust()
         .stripWirespecPrefix()
         .convertSimpleRawExpressionsToVariableRefs()
@@ -589,8 +590,9 @@ private val sharedAnyValue = RawElement(
 
 /**
  * What can go wrong with a message from outside. The generated code returns the first four when it reads a raw
- * request or response. `Deserialization` and `Transport` are for the deserializers and the transport you provide. A
- * response with a status the contract does not list is kept whole, so the caller can still read its body.
+ * request or response, and `Deserialization` for a path segment that is not percent-encoded. `Deserialization` and
+ * `Transport` are for the deserializers and the transport you provide. A response with a status the contract does not
+ * list is kept whole, so the caller can still read its body.
  */
 private val sharedErrorAndServer = listOf(
     RawElement(
@@ -617,6 +619,26 @@ private val sharedErrorAndServer = listOf(
             }
         }
         impl std::error::Error for WirespecError {}
+        """.trimIndent(),
+    ),
+    RawElement(
+        """
+        pub fn encode_path_segment(segment: impl AsRef<str>) -> String {
+            segment.as_ref().bytes().map(|byte| match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+                _ => format!("%{:02X}", byte),
+            }).collect()
+        }
+        pub fn decode_path_segment(segment: impl AsRef<str>) -> Result<String, WirespecError> {
+            let invalid = || WirespecError::Deserialization(format!("{} is not a percent-encoded path segment", segment.as_ref()));
+            let hex = |byte: Option<u8>| byte.and_then(|byte| char::from(byte).to_digit(16)).ok_or_else(invalid);
+            let mut bytes = segment.as_ref().bytes();
+            let mut decoded = Vec::new();
+            while let Some(byte) = bytes.next() {
+                decoded.push(if byte == b'%' { (hex(bytes.next())? * 16 + hex(bytes.next())?) as u8 } else { byte });
+            }
+            String::from_utf8(decoded).map_err(|_| invalid())
+        }
         """.trimIndent(),
     ),
     RawElement(
