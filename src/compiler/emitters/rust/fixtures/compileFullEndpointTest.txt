@@ -178,10 +178,10 @@ impl Response500 {
 pub mod PutTodo {
     use super::*;
     pub trait Handler {
-        async fn put_todo(&self, request: Request) -> Response;
+        fn put_todo(&self, request: Request) -> impl std::future::Future<Output = Response> + Send;
     }
     pub trait Call {
-        async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> std::result::Result<Response, WirespecError>;
+        fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> impl std::future::Future<Output = std::result::Result<Response, WirespecError>> + Send;
     }
     pub fn to_raw_request(serialization: &impl Serializer, request: Request) -> RawRequest {
         return RawRequest { method: format!("{:?}", request.method), path: vec![String::from("todos"), serialization.serialize_path(&request.path.id, std::any::TypeId::of::<String>())], queries: std::collections::HashMap::from([(String::from("done"), serialization.serialize_param(&request.queries.done, std::any::TypeId::of::<bool>())), (String::from("name"), request.queries.name.as_ref().map(|it| serialization.serialize_param(it, std::any::TypeId::of::<String>())).unwrap_or(Vec::<String>::new()))]), headers: std::collections::HashMap::from([(String::from("token"), serialization.serialize_param(&request.headers.token, std::any::TypeId::of::<Token>())), (String::from("Refresh-Token"), request.headers.refresh_token.as_ref().map(|it| serialization.serialize_param(it, std::any::TypeId::of::<Token>())).unwrap_or(Vec::<String>::new()))]), body: Some(serialization.serialize_body(&request.body, std::any::TypeId::of::<PotentialTodoDto>())) };
@@ -238,7 +238,7 @@ pub struct PutTodoClient<'a, S: Serialization, T: Transportation> {
     pub serialization: &'a S,
     pub transportation: &'a T,
 }
-impl<'a, S: Serialization, T: Transportation> put_todo::PutTodo::Call for PutTodoClient<'a, S, T> {
+impl<'a, S: Serialization + Sync, T: Transportation + Sync> put_todo::PutTodo::Call for PutTodoClient<'a, S, T> {
     async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> Result<put_todo::Response, WirespecError> {
         let request = put_todo::Request::new(id, done, name, token, refresh_token, body);
         let raw_request = put_todo::PutTodo::to_raw_request(self.serialization, request);
@@ -304,7 +304,7 @@ pub struct Client<S: Serialization, T: Transportation> {
     pub serialization: S,
     pub transportation: T,
 }
-impl<S: Serialization, T: Transportation> put_todo::PutTodo::Call for Client<S, T> {
+impl<S: Serialization + Sync, T: Transportation + Sync> put_todo::PutTodo::Call for Client<S, T> {
     async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> Result<put_todo::Response, WirespecError> {
         PutTodoClient { serialization: &self.serialization, transportation: &self.transportation }
             .put_todo(id, done, name, token, refresh_token, body).await
