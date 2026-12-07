@@ -65,6 +65,7 @@ Options:
   -p, --package=<text>                                                        Package name
   --log-level=<text>                                                          Log level: DEBUG, INFO, WARN, ERROR
   --shared                                                                    Generate shared wirespec code
+  --shared-package=<text>                                                     Package of the shared wirespec code, instead of community.flock.wirespec.<language>
   --strict                                                                    Strict mode
   --ignore-defaults                                                           Leave field default values out of the emitted code
   --sync                                                                      Emit endpoint handlers, channels and rpc services as synchronous functions
@@ -92,6 +93,7 @@ Options:
   -p, --package=<text>                                                        Package name
   --log-level=<text>                                                          Log level: DEBUG, INFO, WARN, ERROR
   --shared                                                                    Generate shared wirespec code
+  --shared-package=<text>                                                     Package of the shared wirespec code, instead of community.flock.wirespec.<language>
   --strict                                                                    Strict mode
   --ignore-defaults                                                           Leave field default values out of the emitted code
   --sync                                                                      Emit endpoint handlers, channels and rpc services as synchronous functions

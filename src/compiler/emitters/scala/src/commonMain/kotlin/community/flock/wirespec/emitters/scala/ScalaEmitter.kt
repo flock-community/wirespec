@@ -2,7 +2,6 @@ package community.flock.wirespec.emitters.scala
 
 import community.flock.wirespec.compiler.core.addBackticks
 import community.flock.wirespec.compiler.core.emit.DEFAULT_GENERATED_PACKAGE_STRING
-import community.flock.wirespec.compiler.core.emit.DEFAULT_SHARED_PACKAGE_STRING
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.emit.FileExtension
 import community.flock.wirespec.compiler.core.emit.HasPackageName
@@ -68,6 +67,8 @@ public open class ScalaEmitter(
 
     override val extension: FileExtension = FileExtension.Scala
 
+    private val sharedPackageName: PackageName = emitShared.packageNameOr("scala")
+
     override val extensions: List<IrExtension> get() = super.extensions + SealedHierarchies
 
     // Pre-scan all generated files so cross-file constructor expressions can distinguish a
@@ -79,7 +80,7 @@ public open class ScalaEmitter(
     }
 
     private val wirespecImports = listOf(
-        import("$DEFAULT_SHARED_PACKAGE_STRING.scala", "Wirespec"),
+        import(sharedPackageName.value, "Wirespec"),
         import("scala.reflect", "ClassTag"),
     )
 
@@ -109,8 +110,6 @@ public open class ScalaEmitter(
 
     override fun emitShared(): File? {
 
-        val packageName = PackageName("$DEFAULT_SHARED_PACKAGE_STRING.scala")
-
         val pathSegmentTypes: List<Element> = listOf(
             `interface`("PathSegment", isSealed = true),
             struct("Literal") {
@@ -134,7 +133,7 @@ public open class ScalaEmitter(
             }
         }
 
-        val wirespecShared = packageName.convert()
+        val wirespecShared = sharedPackageName.convert()
             .transform {
                 matchingElements { file: File ->
                     val (packageElements, rest) = file.elements.partition { it is Package }

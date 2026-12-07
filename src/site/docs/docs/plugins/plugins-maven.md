@@ -102,6 +102,7 @@ The compile mojo supports the following parameters:
 - **ignoreDefaults**: Whether to leave field default values out of the emitted code. Default is 'false'.
 - **sync**: Whether to emit endpoint handlers, channels and rpc services as synchronous functions, see [Synchronous code](./plugins.md#synchronous-code). Default is 'false'.
 - **shared**: Whether to emit shared Wirespec code. Default is 'true'.
+- **sharedPackageName**: The package of the shared Wirespec code, instead of `community.flock.wirespec.<language>`, see [The package of the shared code](./plugins.md#the-package-of-the-shared-code). Used by `Java`, `Kotlin` and `Scala`.
 - **specTitle**: The title of the spec, instead of the one it declares. Used by `OpenAPIV2`, `OpenAPIV3` and `AsyncAPI`, see [The title and version of the spec](./plugins.md#the-title-and-version-of-the-spec).
 - **specVersion**: The version of the spec, instead of the one it declares, such as `${project.version}`. Used by `OpenAPIV2`, `OpenAPIV3` and `AsyncAPI`.
 - **extensionClasses**: List of the IR extensions to apply to the intermediate representation before code generation, when the emitter is an `IrEmitter`. Each entry is the name of an [extension bundled with the plugin](./plugins.md#ir-extensions) (`Avro`, `GraphQLClient`, `Jackson`, `JvmBuilder`, `KotestDsl`, `KotlinxSerialization`, `RustSerde`, `SpringMappingAnnotations` or `SpringNativeHints`), which applies to the languages it supports, or the fully qualified name of an `IrExtension` class of your own.

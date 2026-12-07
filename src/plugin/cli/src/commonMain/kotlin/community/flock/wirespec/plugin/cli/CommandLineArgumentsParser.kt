@@ -60,6 +60,7 @@ internal enum class Options(vararg val flags: String) {
     PackageName("-p", "--package"),
     LogLevel("--log-level"),
     Shared("--shared"),
+    SharedPackageName("--shared-package"),
     Strict("--strict"),
     IgnoreDefaults("--ignore-defaults"),
     Sync("--sync"),
@@ -83,6 +84,7 @@ private abstract class CommonOptions : CliktCommand() {
         .default(DEFAULT_GENERATED_PACKAGE_STRING)
     val logLevel by option(*Options.LogLevel.flags, help = "Log level: $Level").default("$INFO")
     val shared by option(*Options.Shared.flags, help = "Generate shared wirespec code").flag(default = false)
+    val sharedPackageName by option(*Options.SharedPackageName.flags, help = "Package of the shared wirespec code, instead of community.flock.wirespec.<language>")
     val strict by option(*Options.Strict.flags, help = "Strict mode").flag()
     val ignoreDefaults by option(*Options.IgnoreDefaults.flags, help = "Leave field default values out of the emitted code").flag()
     val sync by option(*Options.Sync.flags, help = "Emit endpoint handlers, channels and rpc services as synchronous functions").flag()
@@ -136,7 +138,7 @@ private class Compile(
             }
         }
 
-        val emitter = language.toEmitter(PackageName(packageName), EmitShared(shared), extensions, sync, SpecInfo(specTitle, specVersion))
+        val emitter = language.toEmitter(PackageName(packageName), EmitShared(shared, sharedPackageName), extensions, sync, SpecInfo(specTitle, specVersion))
 
         val outputDir = inputPath?.let { Directory(getOutPutPath(it, output).or(::handleError)) }
         CompilerArguments(
@@ -177,7 +179,7 @@ private class Convert(
                 .also { logger.info("Found 1 file to process: $inputPath") }
         }
 
-        val emitter = language.toEmitter(PackageName(packageName), EmitShared(shared), extensions, sync, SpecInfo(specTitle, specVersion))
+        val emitter = language.toEmitter(PackageName(packageName), EmitShared(shared, sharedPackageName), extensions, sync, SpecInfo(specTitle, specVersion))
         val directory = inputPath?.let { Directory(getOutPutPath(it, output).or(::handleError)) }
         ConverterArguments(
             format = format,

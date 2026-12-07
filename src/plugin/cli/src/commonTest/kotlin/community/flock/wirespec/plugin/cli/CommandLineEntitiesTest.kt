@@ -31,6 +31,7 @@ class CommandLineEntitiesTest {
                     Options.Extension -> "Jackson"
                     Options.PackageName -> "packageName"
                     Options.LogLevel -> "error"
+                    Options.SharedPackageName -> "community.flock.example.wirespec"
                     // To enable flags, they only need the flag name. Therefore, the 'argument' part is null.
                     Options.Shared -> null
                     Options.Strict -> null
