@@ -13,8 +13,8 @@ wirespec:
 # Rust Emitter
 
 The Rust emitter generates structs, enums, modules and traits. Besides the standard library, it uses the
-[`regex`](https://crates.io/crates/regex) crate to validate refined types. The traits declare `async fn`, which needs
-Rust 1.75 or newer. This page shows the code it generates for the [Todo example](./emitters.mdx#the-example). The Rust
+[`regex`](https://crates.io/crates/regex) crate to validate refined types. The traits return
+`impl Future + Send`, which needs Rust 1.75 or newer. This page shows the code it generates for the [Todo example](./emitters.mdx#the-example). The Rust
 emitter does not support [default values](#default-values) yet, so the example is compiled with `--ignore-defaults`:
 
 ```shell wirespec command
@@ -101,6 +101,9 @@ request and its responses:
   headers. The enum `Response` has a variant for every response, and `Response2XX`, `Response4XX`, `ResponseTodo` and
   `ResponseApiError` group them per status class and per body type.
 - **Handler and Call**: `Handler` is the trait the server implements, `Call` is the trait the client implements.
+  Their methods return a future that is `Send`, so a server on a multi-threaded runtime can serve them and a caller
+  can spawn them. An `async fn` implements them. For a single-threaded runtime, see
+  [Futures that are not Send](#futures-that-are-not-send).
 - **Serialization**: the inner module `UpdateTodo` has the functions `to_raw_request`, `from_raw_request`,
   `to_raw_response` and `from_raw_response`. They convert between the typed request and response and the
   `RawRequest` and `RawResponse` that go over the wire, and delegate the serialization of the path, parameters,
@@ -115,14 +118,16 @@ request and its responses:
 A raw request or response comes from outside, so reading it can fail. `from_raw_request` and `from_raw_response`
 return a `Result` with a `WirespecError`, and do not panic:
 
-| `WirespecError`             | When                                                              |
-|-----------------------------|-------------------------------------------------------------------|
-| `MissingPathSegment(index)` | The path is shorter than the path of the endpoint                 |
-| `MissingParameter(name)`    | A required query parameter or header is missing                   |
-| `MissingBody`               | The request or response has no body, and the contract has one     |
-| `UnexpectedStatus(status)`  | The response has a status the contract does not list              |
-| `Deserialization(message)`  | A deserializer you provide could not read a value                 |
-| `Transport(message)`        | The `Transportation` you provide could not send the request       |
+| `WirespecError`              | When                                                                                        |
+|------------------------------|---------------------------------------------------------------------------------------------|
+| `MissingPathSegment(index)`  | The path is shorter than the path of the endpoint                                           |
+| `MissingParameter(name)`     | A required query parameter or header is missing, or has no value                            |
+| `MissingBody`                | The request or response has no body, and the contract has one                               |
+| `UnexpectedStatus(response)` | The response has a status the contract does not list; it holds the whole response           |
+| `Deserialization(message)`   | A path segment is not percent-encoded, or a deserializer you provide could not read a value |
+| `Transport(message)`         | The `Transportation` you provide could not send the request                                 |
+
+The `Deserialization` of a query parameter or header starts with `parameter <name>: `.
 
 The deserializers and the `Transportation` you provide return a `Result` as well, so they can report the last two. A
 server answers a request that gives an error with a `400 Bad Request`:
@@ -137,8 +142,14 @@ match UpdateTodo::from_raw_request(&serialization, raw_request) {
 A call of a client returns the same `Result`: the server could not be reached, it answered with a status the
 contract does not list, or its response could not be read.
 
-A path parameter is written with `Display` and read with `FromStr`. For the bodies you provide a `BodySerializer` and
-a `BodyDeserializer`: the models have no serialization of their own. The
+A path parameter is written with `Display` and read with `FromStr`, and its segment of the `RawRequest` path is
+percent-encoded: a transport sends the segments as they are. Query parameters and headers are written with `Display`
+and read with `FromStr` too, one value at a time: a list such as `String[]` has a value per item. Every primitive,
+refined type and enum has both. A parameter of another type, such as a `type`, is written and read with the body
+serializer. An optional parameter without a value is left out of the raw request, and when a single parameter is
+read, a key with an empty list of values is absent, as a missing key is. A list parameter with an empty list of
+values reads as an empty list, and so does a required list parameter whose key is missing. For the bodies you provide a
+`BodySerializer` and a `BodyDeserializer`: the models have no serialization of their own. The
 [RustSerde](../integration/integration-rust-serde.mdx) extension adds it, so both can hand every body to `serde_json`.
 
 ## Channel
@@ -150,7 +161,8 @@ A channel becomes a module with a `Sender` trait to publish messages and a `List
 
 ## RPC
 
-An RPC becomes a module with a `Service` trait to implement. Because `CompleteTodo` declares an error, the service
+An RPC becomes a module with a `Service` trait to implement. Its methods return a future that is `Send`, and an
+`async fn` implements them, unless you [opt out](#futures-that-are-not-send). Because `CompleteTodo` declares an error, the service
 returns a `Response` enum with a `Result` and an `Error` variant. Without an error, it returns the result type
 directly:
 
@@ -171,6 +183,20 @@ the whole API:
 
 ```rust wirespec file=todo/client.rs
 ```
+
+## Futures that are not Send
+
+The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, and the generated clients ask for a
+serialization and a transportation that are `Sync`. A single-threaded runtime, such as wasm in the browser, or a
+transport that holds an `Rc` cannot meet those bounds. The bundled `RustLocalFutures` extension leaves them out, so
+the traits return `impl Future<Output = ..>`:
+
+```shell
+wirespec compile -i ./wirespec -o ./src/generated -l Rust -p '' --shared -e RustLocalFutures
+```
+
+In Maven, add `RustLocalFutures` to `extensionClasses`; in Gradle, add `RustLocalFuturesExtension::class.java`. Such a
+future cannot be spawned on a multi-threaded runtime: run it with a local executor, such as `spawn_local`.
 
 ## Generator
 
@@ -232,6 +258,9 @@ refers to itself, directly or through another type, is generated without end unl
 | `Method`, `Request`, `Response`, `Path`, `Queries`, `Headers` | The typed request and response of an endpoint                     |
 | `Serializer`, `Deserializer`, `Serialization` and their parts | Plug in the serialization of bodies, paths and parameters         |
 | `RawRequest`, `RawResponse`, `Transportation`                 | The untyped request and response, and how to send them            |
+| `parameters`, `encode_path_segment`, `decode_path_segment`    | Build the parameters and the path of a raw request                |
+| `present`                                                     | Treat a parameter with an empty list of values as absent          |
+| `write_param`, `read_param` and their list and body forms     | Write and read the values of a query parameter or header          |
 | `Generator`, `GeneratorField` and its structs                 | Generate values for the generators                                |
 | `AnyValue`                                                    | A value of type `Any`                                             |
 | `WirespecError`                                               | What can go wrong with a message from outside                     |

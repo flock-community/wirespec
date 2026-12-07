@@ -5,6 +5,7 @@ import arrow.core.toNonEmptyListOrNull
 import community.flock.wirespec.compiler.core.emit.DEFAULT_GENERATED_PACKAGE_STRING
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.emit.FileExtension
+import community.flock.wirespec.compiler.core.ir.extension.IrExtension
 import community.flock.wirespec.compiler.core.emit.Keywords
 import community.flock.wirespec.compiler.core.emit.LanguageEmitter.Companion.firstToUpper
 import community.flock.wirespec.compiler.core.emit.PackageName
@@ -75,6 +76,8 @@ public open class RustEmitter(
     override val generator: Generator = RustGenerator
 
     override val extension: FileExtension = FileExtension.Rust
+
+    override val extensions: List<IrExtension> get() = super.extensions + BodyParameters
 
     private val sanitizationConfig: SanitizationConfig by lazy {
         SanitizationConfig(
@@ -220,6 +223,9 @@ public open class RustEmitter(
 
     override fun emit(endpoint: Endpoint): File = endpoint
         .convert()
+        .withAbsentParametersLeftOut()
+        .withParameterFunctions()
+        .withEncodedPathSegments()
         .flattenForRust()
         .stripWirespecPrefix()
         .convertSimpleRawExpressionsToVariableRefs()
@@ -230,6 +236,7 @@ public open class RustEmitter(
             apply(fixConstructorCalls())
         }
         .withErrorsReturned()
+        .withSendFutures()
         .injectResponseFromImpls()
         .injectApiStruct(endpoint)
         .sanitizeNames(sanitizationConfig)
@@ -240,7 +247,7 @@ public open class RustEmitter(
         .withSelfReceivers()
         .withImports(channel.importReferences().toImports("super::super::model::"))
 
-    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().let { file ->
+    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().withSendFutures().let { file ->
         file.copy(
             elements = rpc.importReferences().toImports("super::super::model::") + file.elements.map { element ->
                 if (element is Namespace) element.copy(elements = element.elements.withStructDerives()) else element
@@ -257,7 +264,7 @@ public open class RustEmitter(
                 pub serialization: &'a S,
                 pub transportation: &'a T,
             }
-            impl<'a, S: Serialization, T: Transportation> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
+            impl<'a, S: Serialization$SYNC, T: Transportation$SYNC> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     let request = $module::Request::new($args);
                     let raw_request = $namespace::to_raw_request(self.serialization, request);
@@ -287,7 +294,7 @@ public open class RustEmitter(
             val module = endpoint.identifier.value.toSnakeCase()
             val (params, args) = endpoint.clientParameters()
             """
-            impl<S: Serialization, T: Transportation> $module::${endpoint.identifier.value}::Call for Client<S, T> {
+            impl<S: Serialization$SYNC, T: Transportation$SYNC> $module::${endpoint.identifier.value}::Call for Client<S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     ${endpoint.clientName} { serialization: &self.serialization, transportation: &self.transportation }
                         .$module($args).await
@@ -425,17 +432,17 @@ private val sharedTraits: Map<String, RawElement> = mapOf(
     """,
     "ParamSerializer" to """
         pub trait ParamSerializer {
-            fn serialize_param<T: 'static>(&self, value: &T, r#type: TypeId) -> Vec<String>;
+            fn serialize_param<T: std::fmt::Display>(&self, value: &T, r#type: TypeId) -> String;
         }
     """,
     "ParamDeserializer" to """
         pub trait ParamDeserializer {
-            fn deserialize_param<T: 'static>(&self, values: &[String], r#type: TypeId) -> Result<T, WirespecError>;
+            fn deserialize_param<T: std::str::FromStr>(&self, value: &str, r#type: TypeId) -> Result<T, WirespecError> where T::Err: std::fmt::Debug;
         }
     """,
     "Transportation" to """
         pub trait Transportation {
-            async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>;
+            fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>>$SEND;
         }
     """,
 ).mapValues { (_, code) -> RawElement(code.trimIndent()) }
@@ -588,7 +595,9 @@ private val sharedAnyValue = RawElement(
 
 /**
  * What can go wrong with a message from outside. The generated code returns the first four when it reads a raw
- * request or response. `Deserialization` and `Transport` are for the deserializers and the transport you provide.
+ * request or response, and `Deserialization` for a path segment that is not percent-encoded. `Deserialization` and
+ * `Transport` are for the deserializers and the transport you provide. A response with a status the contract does not
+ * list is kept whole, so the caller can still read its body.
  */
 private val sharedErrorAndServer = listOf(
     RawElement(
@@ -598,7 +607,7 @@ private val sharedErrorAndServer = listOf(
             MissingPathSegment(usize),
             MissingParameter(String),
             MissingBody,
-            UnexpectedStatus(i32),
+            UnexpectedStatus(RawResponse),
             Deserialization(String),
             Transport(String),
         }
@@ -608,13 +617,72 @@ private val sharedErrorAndServer = listOf(
                     WirespecError::MissingPathSegment(index) => write!(f, "Path segment {} is missing", index),
                     WirespecError::MissingParameter(name) => write!(f, "Parameter {} is missing", name),
                     WirespecError::MissingBody => write!(f, "Body is missing"),
-                    WirespecError::UnexpectedStatus(status) => write!(f, "Cannot match response with status: {}", status),
+                    WirespecError::UnexpectedStatus(response) => write!(f, "Cannot match response with status: {}", response.status_code),
                     WirespecError::Deserialization(message) => write!(f, "Cannot deserialize: {}", message),
                     WirespecError::Transport(message) => write!(f, "Cannot transport: {}", message),
                 }
             }
         }
         impl std::error::Error for WirespecError {}
+        """.trimIndent(),
+    ),
+    RawElement(
+        """
+        pub fn parameters(entries: HashMap<String, Option<Vec<String>>>) -> HashMap<String, Vec<String>> {
+            entries.into_iter().filter_map(|(name, values)| values.map(|values| (name, values))).collect()
+        }
+        pub fn write_param<T: std::fmt::Display + 'static>(value: &T, serialization: &impl ParamSerializer) -> Vec<String> {
+            write_params(std::slice::from_ref(value), serialization)
+        }
+        pub fn write_params<T: std::fmt::Display + 'static>(values: &[T], serialization: &impl ParamSerializer) -> Vec<String> {
+            values.iter().map(|value| serialization.serialize_param(value, TypeId::of::<T>())).collect()
+        }
+        pub fn write_body_param<T: 'static>(value: &T, serialization: &impl BodySerializer) -> Vec<String> {
+            write_body_params(std::slice::from_ref(value), serialization)
+        }
+        pub fn write_body_params<T: 'static>(values: &[T], serialization: &impl BodySerializer) -> Vec<String> {
+            values.iter().map(|value| String::from_utf8_lossy(&serialization.serialize_body(value, TypeId::of::<T>())).into_owned()).collect()
+        }
+        pub fn present<V: AsRef<[String]>>(values: Option<V>) -> Option<V> {
+            values.filter(|values| !values.as_ref().is_empty())
+        }
+        pub fn read_param<T: std::str::FromStr + 'static>(values: &[String], serialization: &impl ParamDeserializer, name: impl AsRef<str>) -> Result<T, WirespecError> where T::Err: std::fmt::Debug {
+            serialization.deserialize_param(first_value(values, &name)?, TypeId::of::<T>()).map_err(|error| named(error, &name))
+        }
+        pub fn read_params<T: std::str::FromStr + 'static>(values: &[String], serialization: &impl ParamDeserializer, name: impl AsRef<str>) -> Result<Vec<T>, WirespecError> where T::Err: std::fmt::Debug {
+            values.iter().map(|value| serialization.deserialize_param(value, TypeId::of::<T>()).map_err(|error| named(error, &name))).collect()
+        }
+        pub fn read_body_param<T: 'static>(values: &[String], serialization: &impl BodyDeserializer, name: impl AsRef<str>) -> Result<T, WirespecError> {
+            serialization.deserialize_body(first_value(values, &name)?.as_bytes(), TypeId::of::<T>()).map_err(|error| named(error, &name))
+        }
+        pub fn read_body_params<T: 'static>(values: &[String], serialization: &impl BodyDeserializer, name: impl AsRef<str>) -> Result<Vec<T>, WirespecError> {
+            values.iter().map(|value| serialization.deserialize_body(value.as_bytes(), TypeId::of::<T>()).map_err(|error| named(error, &name))).collect()
+        }
+        fn first_value<'a>(values: &'a [String], name: &impl AsRef<str>) -> Result<&'a str, WirespecError> {
+            values.first().map(String::as_str).ok_or_else(|| WirespecError::MissingParameter(String::from(name.as_ref())))
+        }
+        fn named(error: WirespecError, name: &impl AsRef<str>) -> WirespecError {
+            match error {
+                WirespecError::Deserialization(message) => WirespecError::Deserialization(format!("parameter {}: {}", name.as_ref(), message)),
+                error => error,
+            }
+        }
+        pub fn encode_path_segment(segment: impl AsRef<str>) -> String {
+            segment.as_ref().bytes().map(|byte| match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+                _ => format!("%{:02X}", byte),
+            }).collect()
+        }
+        pub fn decode_path_segment(segment: impl AsRef<str>) -> Result<String, WirespecError> {
+            let invalid = || WirespecError::Deserialization(format!("{} is not a percent-encoded path segment", segment.as_ref()));
+            let hex = |byte: Option<u8>| byte.and_then(|byte| char::from(byte).to_digit(16)).ok_or_else(invalid);
+            let mut bytes = segment.as_ref().bytes();
+            let mut decoded = Vec::new();
+            while let Some(byte) = bytes.next() {
+                decoded.push(if byte == b'%' { (hex(bytes.next())? * 16 + hex(bytes.next())?) as u8 } else { byte });
+            }
+            String::from_utf8(decoded).map_err(|_| invalid())
+        }
         """.trimIndent(),
     ),
     RawElement(

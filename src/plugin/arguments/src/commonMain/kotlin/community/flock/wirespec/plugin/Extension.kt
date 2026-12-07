@@ -7,6 +7,7 @@ import community.flock.wirespec.compiler.core.emit.PackageName
 import community.flock.wirespec.compiler.core.ir.emit.IrEmitter
 import community.flock.wirespec.compiler.core.ir.extension.IrExtension
 import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
+import community.flock.wirespec.emitters.rust.RustLocalFuturesExtension
 import community.flock.wirespec.integration.avro.extension.AvroExtension
 import community.flock.wirespec.integration.graphql.extension.GraphQLClientExtension
 import community.flock.wirespec.integration.jackson.extension.JacksonExtension
@@ -25,6 +26,7 @@ public enum class Extension(private val type: KClass<out IrExtension>, private v
     JvmBuilder(JvmBuilderExtension::class, setOf(FileExtension.Java, FileExtension.Kotlin, FileExtension.Scala)),
     KotestDsl(KotestDslExtension::class, setOf(FileExtension.Kotlin)),
     KotlinxSerialization(KotlinxSerializationExtension::class, setOf(FileExtension.Kotlin)),
+    RustLocalFutures(RustLocalFuturesExtension::class, setOf(FileExtension.Rust)),
     RustSerde(RustSerdeExtension::class, setOf(FileExtension.Rust)),
     SpringMappingAnnotations(SpringMappingAnnotationsExtension::class, setOf(FileExtension.Java, FileExtension.Kotlin)),
     SpringNativeHints(SpringNativeHintsExtension::class, setOf(FileExtension.Java, FileExtension.Kotlin)),
@@ -51,6 +53,7 @@ public fun Extension.toIrExtension(packageName: PackageName, language: FileExten
         Extension.JvmBuilder -> JvmBuilderExtension(language)
         Extension.KotestDsl -> KotestDslExtension(packageName)
         Extension.KotlinxSerialization -> KotlinxSerializationExtension()
+        Extension.RustLocalFutures -> RustLocalFuturesExtension()
         Extension.RustSerde -> RustSerdeExtension()
         Extension.SpringMappingAnnotations -> SpringMappingAnnotationsExtension(language)
         Extension.SpringNativeHints -> SpringNativeHintsExtension(packageName, language)

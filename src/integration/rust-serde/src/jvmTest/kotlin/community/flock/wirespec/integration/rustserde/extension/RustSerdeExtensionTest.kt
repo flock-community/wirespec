@@ -101,6 +101,8 @@ class RustSerdeExtensionTest {
         file("wirespec").let {
             it shouldContain "fn serialize_body<T: serde::Serialize + 'static>(&self, t: &T, r#type: TypeId) -> Vec<u8>;"
             it shouldContain "fn deserialize_body<T: serde::de::DeserializeOwned + 'static>(&self, raw: &[u8], r#type: TypeId) -> Result<T, WirespecError>;"
+            it shouldContain "pub fn write_body_param<T: serde::Serialize + 'static>("
+            it shouldContain "pub fn read_body_params<T: serde::de::DeserializeOwned + 'static>("
         }
     }
 

@@ -178,16 +178,16 @@ impl Response500 {
 pub mod PutTodo {
     use super::*;
     pub trait Handler {
-        async fn put_todo(&self, request: Request) -> Response;
+        fn put_todo(&self, request: Request) -> impl std::future::Future<Output = Response> + Send;
     }
     pub trait Call {
-        async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> std::result::Result<Response, WirespecError>;
+        fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> impl std::future::Future<Output = std::result::Result<Response, WirespecError>> + Send;
     }
     pub fn to_raw_request(serialization: &impl Serializer, request: Request) -> RawRequest {
-        return RawRequest { method: format!("{:?}", request.method), path: vec![String::from("todos"), serialization.serialize_path(&request.path.id, std::any::TypeId::of::<String>())], queries: std::collections::HashMap::from([(String::from("done"), serialization.serialize_param(&request.queries.done, std::any::TypeId::of::<bool>())), (String::from("name"), request.queries.name.as_ref().map(|it| serialization.serialize_param(it, std::any::TypeId::of::<String>())).unwrap_or(Vec::<String>::new()))]), headers: std::collections::HashMap::from([(String::from("token"), serialization.serialize_param(&request.headers.token, std::any::TypeId::of::<Token>())), (String::from("Refresh-Token"), request.headers.refresh_token.as_ref().map(|it| serialization.serialize_param(it, std::any::TypeId::of::<Token>())).unwrap_or(Vec::<String>::new()))]), body: Some(serialization.serialize_body(&request.body, std::any::TypeId::of::<PotentialTodoDto>())) };
+        return RawRequest { method: format!("{:?}", request.method), path: vec![String::from("todos"), encode_path_segment(serialization.serialize_path(&request.path.id, std::any::TypeId::of::<String>()))], queries: parameters(std::collections::HashMap::from([(String::from("done"), Some(write_param(&request.queries.done, serialization))), (String::from("name"), request.queries.name.as_ref().map(|it| write_param(it, serialization)))])), headers: parameters(std::collections::HashMap::from([(String::from("token"), Some(write_body_param(&request.headers.token, serialization))), (String::from("Refresh-Token"), request.headers.refresh_token.as_ref().map(|it| write_body_param(it, serialization)))])), body: Some(serialization.serialize_body(&request.body, std::any::TypeId::of::<PotentialTodoDto>())) };
     }
     pub fn from_raw_request(serialization: &impl Deserializer, request: RawRequest) -> std::result::Result<Request, WirespecError> {
-        return Ok(Request::new(serialization.deserialize_path(&request.path.get(1).ok_or(WirespecError::MissingPathSegment(1))?, std::any::TypeId::of::<String>())?, request.queries.get("done").as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<bool>())).transpose()?.ok_or(WirespecError::MissingParameter(String::from("done")))?, request.queries.get("name").as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<String>())).transpose()?, request.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("token")).map(|(_, v)| v.clone()).as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<Token>())).transpose()?.ok_or(WirespecError::MissingParameter(String::from("token")))?, request.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("Refresh-Token")).map(|(_, v)| v.clone()).as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<Token>())).transpose()?, request.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<PotentialTodoDto>())).transpose()?.ok_or(WirespecError::MissingBody)?));
+        return Ok(Request::new(serialization.deserialize_path(&decode_path_segment(request.path.get(1).ok_or(WirespecError::MissingPathSegment(1))?)?, std::any::TypeId::of::<String>())?, present(request.queries.get("done")).as_ref().map(|it| read_param(it, serialization, String::from("done"))).transpose()?.ok_or(WirespecError::MissingParameter(String::from("done")))?, present(request.queries.get("name")).as_ref().map(|it| read_param(it, serialization, String::from("name"))).transpose()?, present(request.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("token")).map(|(_, v)| v.clone())).as_ref().map(|it| read_body_param(it, serialization, String::from("token"))).transpose()?.ok_or(WirespecError::MissingParameter(String::from("token")))?, present(request.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("Refresh-Token")).map(|(_, v)| v.clone())).as_ref().map(|it| read_body_param(it, serialization, String::from("Refresh-Token"))).transpose()?, request.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<PotentialTodoDto>())).transpose()?.ok_or(WirespecError::MissingBody)?));
     }
     pub fn to_raw_response(serialization: &impl Serializer, response: Response) -> RawResponse {
         match response {
@@ -195,7 +195,7 @@ pub mod PutTodo {
                 return RawResponse { status_code: r.status, headers: std::collections::HashMap::<String, Vec<String>>::new(), body: Some(serialization.serialize_body(&r.body, std::any::TypeId::of::<TodoDto>())) };
             }
             Response::Response201(r) => {
-                return RawResponse { status_code: r.status, headers: std::collections::HashMap::from([(String::from("token"), serialization.serialize_param(&r.headers.token, std::any::TypeId::of::<Token>())), (String::from("refreshToken"), r.headers.refresh_token.as_ref().map(|it| serialization.serialize_param(it, std::any::TypeId::of::<Token>())).unwrap_or(Vec::<String>::new()))]), body: Some(serialization.serialize_body(&r.body, std::any::TypeId::of::<TodoDto>())) };
+                return RawResponse { status_code: r.status, headers: parameters(std::collections::HashMap::from([(String::from("token"), Some(write_body_param(&r.headers.token, serialization))), (String::from("refreshToken"), r.headers.refresh_token.as_ref().map(|it| write_body_param(it, serialization)))])), body: Some(serialization.serialize_body(&r.body, std::any::TypeId::of::<TodoDto>())) };
             }
             Response::Response500(r) => {
                 return RawResponse { status_code: r.status, headers: std::collections::HashMap::<String, Vec<String>>::new(), body: Some(serialization.serialize_body(&r.body, std::any::TypeId::of::<Error>())) };
@@ -208,13 +208,13 @@ pub mod PutTodo {
                 return Ok(Response::Response200(Response200::new(response.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<TodoDto>())).transpose()?.ok_or(WirespecError::MissingBody)?)));
             }
             201_i32 => {
-                return Ok(Response::Response201(Response201::new(response.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("token")).map(|(_, v)| v.clone()).as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<Token>())).transpose()?.ok_or(WirespecError::MissingParameter(String::from("token")))?, response.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("refreshToken")).map(|(_, v)| v.clone()).as_ref().map(|it| serialization.deserialize_param(it, std::any::TypeId::of::<Token>())).transpose()?, response.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<TodoDto>())).transpose()?.ok_or(WirespecError::MissingBody)?)));
+                return Ok(Response::Response201(Response201::new(present(response.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("token")).map(|(_, v)| v.clone())).as_ref().map(|it| read_body_param(it, serialization, String::from("token"))).transpose()?.ok_or(WirespecError::MissingParameter(String::from("token")))?, present(response.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("refreshToken")).map(|(_, v)| v.clone())).as_ref().map(|it| read_body_param(it, serialization, String::from("refreshToken"))).transpose()?, response.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<TodoDto>())).transpose()?.ok_or(WirespecError::MissingBody)?)));
             }
             500_i32 => {
                 return Ok(Response::Response500(Response500::new(response.body.as_ref().map(|it| serialization.deserialize_body(it, std::any::TypeId::of::<Error>())).transpose()?.ok_or(WirespecError::MissingBody)?)));
             }
             _ => {
-                return Err(WirespecError::UnexpectedStatus(response.status_code));
+                return Err(WirespecError::UnexpectedStatus(response));
             }
         }
     }
@@ -238,7 +238,7 @@ pub struct PutTodoClient<'a, S: Serialization, T: Transportation> {
     pub serialization: &'a S,
     pub transportation: &'a T,
 }
-impl<'a, S: Serialization, T: Transportation> put_todo::PutTodo::Call for PutTodoClient<'a, S, T> {
+impl<'a, S: Serialization + Sync, T: Transportation + Sync> put_todo::PutTodo::Call for PutTodoClient<'a, S, T> {
     async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> Result<put_todo::Response, WirespecError> {
         let request = put_todo::Request::new(id, done, name, token, refresh_token, body);
         let raw_request = put_todo::PutTodo::to_raw_request(self.serialization, request);
@@ -304,7 +304,7 @@ pub struct Client<S: Serialization, T: Transportation> {
     pub serialization: S,
     pub transportation: T,
 }
-impl<S: Serialization, T: Transportation> put_todo::PutTodo::Call for Client<S, T> {
+impl<S: Serialization + Sync, T: Transportation + Sync> put_todo::PutTodo::Call for Client<S, T> {
     async fn put_todo(&self, id: String, done: bool, name: Option<String>, token: Token, refresh_token: Option<Token>, body: PotentialTodoDto) -> Result<put_todo::Response, WirespecError> {
         PutTodoClient { serialization: &self.serialization, transportation: &self.transportation }
             .put_todo(id, done, name, token, refresh_token, body).await
