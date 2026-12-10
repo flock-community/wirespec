@@ -10,6 +10,7 @@ import community.flock.kotlinx.openapi.bindings.ResponseOrReference
 import community.flock.kotlinx.openapi.bindings.StatusCode
 import community.flock.wirespec.compiler.core.ModuleContent
 import community.flock.wirespec.compiler.core.emit.LanguageEmitter.Companion.firstToUpper
+import community.flock.wirespec.compiler.core.parse.ParseOptions
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Annotation
 import community.flock.wirespec.compiler.core.parse.ast.Definition
@@ -19,6 +20,7 @@ import community.flock.wirespec.compiler.core.parse.ast.Reference
 import community.flock.wirespec.compiler.core.parse.ast.SpecAnnotation
 import community.flock.wirespec.compiler.core.parse.ast.Statements
 import community.flock.wirespec.compiler.core.parse.ast.StringFormat
+import community.flock.wirespec.compiler.core.validate.Validator
 import community.flock.wirespec.converter.common.withValidEnumDefaults
 import kotlinx.serialization.json.Json
 import community.flock.kotlinx.openapi.bindings.Reference as OpenAPIReference
@@ -29,7 +31,7 @@ internal fun jsonDefault(strict: Boolean) = Json {
 }
 
 /** [openApiParser] reads the definitions of a document and its metadata, which become `@spec:` annotations. */
-internal fun parseOpenApi(moduleContent: ModuleContent, openApiParser: (String) -> Pair<Statements, List<Annotation>>) = openApiParser(moduleContent.content).let { (statements, spec) ->
+internal fun parseOpenApi(moduleContent: ModuleContent, openApiParser: (String) -> Pair<Statements, List<Annotation>>): AST = openApiParser(moduleContent.content).let { (statements, spec) ->
     AST(
         modules = nonEmptyListOf(
             Module(
@@ -39,6 +41,11 @@ internal fun parseOpenApi(moduleContent: ModuleContent, openApiParser: (String) 
             ),
         ),
         annotations = spec.map { SpecAnnotation(moduleContent.fileUri, it) },
+    )
+}.let { ast ->
+    Validator.validate(ParseOptions(), ast).fold(
+        { errors -> error(errors.joinToString("; ") { it.message }) },
+        { it },
     )
 }
 

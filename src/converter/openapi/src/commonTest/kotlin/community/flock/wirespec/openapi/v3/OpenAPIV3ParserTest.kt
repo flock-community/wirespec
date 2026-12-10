@@ -921,7 +921,6 @@ class OpenAPIV3ParserTest {
         val ast = openApi.parse().shouldNotBeNull()
 
         Ast.oneOf.zip(ast).forEach { (expected, actual) ->
-            println(expected.identifier)
             actual shouldBe expected
         }
     }
@@ -1430,7 +1429,7 @@ class OpenAPIV3ParserTest {
                         ),
                     ),
                 ),
-                extends = emptyList(),
+                extends = listOf(Custom(value = "OneofGET200ResponseBody", isNullable = false)),
             ),
             Type(
                 comment = null,
@@ -1448,7 +1447,7 @@ class OpenAPIV3ParserTest {
                         ),
                     ),
                 ),
-                extends = emptyList(),
+                extends = listOf(Custom(value = "OneofGET200ResponseBody", isNullable = false)),
             ),
         )
         ast shouldBe expected
