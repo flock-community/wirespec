@@ -115,14 +115,14 @@ request and its responses:
 A raw request or response comes from outside, so reading it can fail. `from_raw_request` and `from_raw_response`
 return a `Result` with a `WirespecError`, and do not panic:
 
-| `WirespecError`             | When                                                              |
-|-----------------------------|-------------------------------------------------------------------|
-| `MissingPathSegment(index)` | The path is shorter than the path of the endpoint                 |
-| `MissingParameter(name)`    | A required query parameter or header is missing                   |
-| `MissingBody`               | The request or response has no body, and the contract has one     |
-| `UnexpectedStatus(status)`  | The response has a status the contract does not list              |
-| `Deserialization(message)`  | A deserializer you provide could not read a value                 |
-| `Transport(message)`        | The `Transportation` you provide could not send the request       |
+| `WirespecError`              | When                                                                              |
+|------------------------------|-----------------------------------------------------------------------------------|
+| `MissingPathSegment(index)`  | The path is shorter than the path of the endpoint                                 |
+| `MissingParameter(name)`     | A required query parameter or header is missing                                   |
+| `MissingBody`                | The request or response has no body, and the contract has one                     |
+| `UnexpectedStatus(response)` | The response has a status the contract does not list; it holds the whole response |
+| `Deserialization(message)`   | A deserializer you provide could not read a value                                 |
+| `Transport(message)`         | The `Transportation` you provide could not send the request                       |
 
 The deserializers and the `Transportation` you provide return a `Result` as well, so they can report the last two. A
 server answers a request that gives an error with a `400 Bad Request`:
