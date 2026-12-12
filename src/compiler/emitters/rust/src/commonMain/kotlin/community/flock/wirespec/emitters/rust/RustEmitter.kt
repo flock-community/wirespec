@@ -603,7 +603,7 @@ private val sharedErrorAndServer = listOf(
             MissingPathSegment(usize),
             MissingParameter(String),
             MissingBody,
-            UnexpectedStatus(i32),
+            UnexpectedStatus(RawResponse),
             Deserialization(String),
             Transport(String),
         }
@@ -613,7 +613,7 @@ private val sharedErrorAndServer = listOf(
                     WirespecError::MissingPathSegment(index) => write!(f, "Path segment {} is missing", index),
                     WirespecError::MissingParameter(name) => write!(f, "Parameter {} is missing", name),
                     WirespecError::MissingBody => write!(f, "Body is missing"),
-                    WirespecError::UnexpectedStatus(status) => write!(f, "Cannot match response with status: {}", status),
+                    WirespecError::UnexpectedStatus(response) => write!(f, "Cannot match response with status: {}", response.status_code),
                     WirespecError::Deserialization(message) => write!(f, "Cannot deserialize: {}", message),
                     WirespecError::Transport(message) => write!(f, "Cannot transport: {}", message),
                 }
