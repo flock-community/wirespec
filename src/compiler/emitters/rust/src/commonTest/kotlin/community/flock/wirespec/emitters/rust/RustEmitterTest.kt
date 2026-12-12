@@ -1,10 +1,8 @@
 package community.flock.wirespec.emitters.rust
 
-import arrow.core.nonEmptyListOf
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.ir.File
 import community.flock.wirespec.compiler.core.ir.Name
-import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
 import community.flock.wirespec.compiler.core.ir.generator.RustGenerator
 import community.flock.wirespec.compiler.test.CompileAnyTest
 import community.flock.wirespec.compiler.test.CompileChannelTest
@@ -22,13 +20,10 @@ import community.flock.wirespec.compiler.test.CompileRpcTest
 import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
 import community.flock.wirespec.compiler.test.compile
-import community.flock.wirespec.compiler.test.parse
-import community.flock.wirespec.compiler.utils.noLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -158,24 +153,6 @@ class RustEmitterTest {
             "channel/mod" to "pub mod cats;\n",
             "generator/mod" to "pub mod cat_generator;\n",
         )
-    }
-
-    @Test
-    fun localFuturesAreNotSend() {
-        val emitter = RustEmitter(emitShared = EmitShared(true)).applyExtensions(nonEmptyListOf(RustLocalFuturesExtension()))
-        val files = parse(CompileFullEndpointTest.source, CompileRpcTest.source).shouldBeRight()
-            .let { emitter.emit(it, noLogger) }
-            .associate { it.file.substringAfterLast("generated/") to it.result }
-
-        files.values.joinToString("\n").let { rust ->
-            rust shouldNotContain "> + Send"
-            rust shouldNotContain "Serialization + Sync"
-            rust shouldNotContain "Transportation + Sync"
-        }
-        files.getValue("endpoint/put_todo.rs") shouldContain "fn put_todo(&self, request: Request) -> impl std::future::Future<Output = Response>;"
-        files.getValue("wirespec.rs") shouldContain "fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>>;"
-        files.getValue("rpc/get_user.rs") shouldContain "fn get_user(&self, id: &str) -> impl std::future::Future<Output = Response>;"
-        files.getValue("client.rs") shouldContain "impl<S: Serialization, T: Transportation> put_todo::PutTodo::Call for Client<S, T>"
     }
 
     @Test

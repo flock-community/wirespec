@@ -314,9 +314,9 @@ Two things to note in the output above:
 
 The service function is asynchronous wherever the target language has a native notion of it: `suspend` in Kotlin,
 `CompletableFuture` in Java, `Promise` in TypeScript, `async def` in Python and `impl Future + Send` in Rust, which an
-`async fn` implements; the [RustLocalFutures](../emitters/emitters-rust.mdx#futures-that-are-not-send) extension
-leaves out `Send`. Scala emits a plain method returning the response. The [sync](../plugins/plugins.md#synchronous-code) flag makes the service
-function synchronous in Kotlin, Java, TypeScript and Python.
+`async fn` implements. Scala emits a plain method returning the response. The
+[sync](../plugins/plugins.md#synchronous-code) flag makes the service function synchronous in Kotlin, Java, TypeScript
+and Python.
 
 ## Limitations
 
