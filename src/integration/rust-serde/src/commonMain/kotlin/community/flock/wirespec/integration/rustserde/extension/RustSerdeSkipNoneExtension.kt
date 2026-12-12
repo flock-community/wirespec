@@ -1,16 +1,14 @@
 package community.flock.wirespec.integration.rustserde.extension
 
 import community.flock.wirespec.compiler.core.ir.Element
+import community.flock.wirespec.compiler.core.ir.Field
 import community.flock.wirespec.compiler.core.ir.IR
-import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.ir.RawElement
 import community.flock.wirespec.compiler.core.ir.Struct
+import community.flock.wirespec.compiler.core.ir.Type
 import community.flock.wirespec.compiler.core.ir.extension.IrExtension
-import community.flock.wirespec.compiler.core.ir.fieldList
 import community.flock.wirespec.compiler.core.parse.ast.AST
-import community.flock.wirespec.compiler.core.parse.ast.fields
 import community.flock.wirespec.compiler.core.ir.File as LanguageFile
-import community.flock.wirespec.compiler.core.parse.ast.Type as TypeDefinition
 
 /**
  * Leaves an optional field without a value out of the JSON that [RustSerdeExtension] writes, instead of writing it as
@@ -22,20 +20,13 @@ import community.flock.wirespec.compiler.core.parse.ast.Type as TypeDefinition
  */
 public class RustSerdeSkipNoneExtension : IrExtension {
 
-    override fun extend(ir: IR, ast: AST): IR = ast.modules.flatMap { it.statements }
-        .filterIsInstance<TypeDefinition>()
-        .associateBy { Name.of(it.identifier.value).pascalCase() }
-        .let { types -> ir.map { element -> (element as? LanguageFile)?.takeIf { it.isModel() }?.withAbsentOptionalsLeftOut(types) ?: element } }
+    override fun extend(ir: IR, ast: AST): IR = ir.map { element -> (element as? LanguageFile)?.takeIf { it.isModel() }?.withAbsentOptionalsLeftOut() ?: element }
 
-    private fun LanguageFile.withAbsentOptionalsLeftOut(types: Map<String, TypeDefinition>): LanguageFile = copy(
-        elements = elements.map { element -> (element as? Struct)?.let { struct -> types[struct.name.pascalCase()]?.let { struct.withOptionalsSkipped(it) } } ?: element },
-    )
+    private fun LanguageFile.withAbsentOptionalsLeftOut(): LanguageFile = copy(elements = elements.map { it.withOptionalsSkipped() })
 
-    // The emitter lists the fields of a struct in the order of the definition.
-    private fun Struct.withOptionalsSkipped(type: TypeDefinition): Struct = fieldList()
-        .zip(type.shape.fields) { field, definition -> field.takeIf { definition.reference.isNullable } }
-        .filterNotNull()
-        .let { optionals -> copy(fields = fields.flatMap { if (it in optionals) listOf(SKIP_NONE, it) else listOf(it) }) }
+    private fun Element.withOptionalsSkipped(): Element = (this as? Struct)?.run { copy(fields = fields.flatMap { it.withSkipNone() }) } ?: this
+
+    private fun Element.withSkipNone(): List<Element> = if (this is Field && type is Type.Nullable) listOf(SKIP_NONE, this) else listOf(this)
 
     private companion object {
         val SKIP_NONE: Element = RawElement("#[serde(default, skip_serializing_if = \"Option::is_none\")]")

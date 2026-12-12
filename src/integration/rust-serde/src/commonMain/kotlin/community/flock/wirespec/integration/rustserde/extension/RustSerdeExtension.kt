@@ -72,9 +72,9 @@ public class RustSerdeExtension : IrExtension {
     // The emitter writes a field in snake case, so the Wirespec name comes from the definition: both list the fields
     // in the same order. An attribute that another extension put on a field stays.
     private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = fieldList()
-        .zip(type.shape.fields) { field, definition -> field to definition.identifier.value }
-        .toMap()
-        .let { names -> copy(fields = fields.flatMap { element -> (element as? Field)?.let(names::get)?.let { listOf(rename(it), element) } ?: listOf(element) }) }
+        .zip(type.shape.fields) { field, definition -> field to rename(definition.identifier.value) }
+        .toMap<Element, Element>()
+        .let { renames -> copy(fields = fields.flatMap { listOfNotNull(renames[it], it) }) }
 
     private fun Enum.labelSerialization(): RawElement = name.pascalCase().let { enum ->
         RawElement(
