@@ -142,8 +142,8 @@ contract does not list, or its response could not be read.
 A path parameter is written with `Display` and read with `FromStr`, and its segment of the `RawRequest` path is
 percent-encoded: a transport sends the segments as they are. Query parameters and headers are written with
 `Display` and read with `FromStr` too, one value at a time: a list such as `String[]` has a value per item. Every
-primitive, refined type and enum has both. A parameter of another type, such as a `type`, is written and read with the
-body serializer. An optional parameter without a value is left out of the raw request, and when a single parameter is
+primitive except `Bytes`, every refined type and every enum has both. A parameter of another type, such as a `type`,
+`Bytes` or a list of nullable items, is written and read with the body serializer, as UTF-8. An optional parameter without a value is left out of the raw request, and when a single parameter is
 read, a key with an empty list of values is absent, as a missing key is. A list parameter with an empty list of
 values reads as an empty list, and so does a required list parameter whose key is missing. For the bodies you provide a
 `BodySerializer` and a `BodyDeserializer`: the models have no serialization of their own. The
