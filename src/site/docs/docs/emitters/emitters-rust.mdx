@@ -13,7 +13,7 @@ wirespec:
 # Rust Emitter
 
 The Rust emitter generates structs, enums, modules and traits. Besides the standard library, it uses the
-[`regex`](https://crates.io/crates/regex) crate to validate refined types. The traits return
+[`regex`](https://crates.io/crates/regex) crate to validate refined types. `Handler`, `Call`, `Transportation` and an RPC `Service` return
 `impl Future + Send`, which needs Rust 1.75 or newer. This page shows the code it generates for the [Todo example](./emitters.mdx#the-example). The Rust
 emitter does not support [default values](#default-values) yet, so the example is compiled with `--ignore-defaults`:
 
