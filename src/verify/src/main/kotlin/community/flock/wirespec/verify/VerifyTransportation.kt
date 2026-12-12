@@ -57,10 +57,10 @@ internal fun transportationCode(lang: Language): String = when (lang.emitter) {
 
     is RustEmitter -> """
         |use generated::wirespec::Transportation;
-        |struct MockTransport<'a, S: Serialization> {
+        |struct MockTransport<'a, S: Serialization + Sync> {
         |    serialization: &'a S,
         |}
-        |impl<'a, S: Serialization> Transportation for MockTransport<'a, S> {
+        |impl<'a, S: Serialization + Sync> Transportation for MockTransport<'a, S> {
         |    async fn transport(&self, request: &RawRequest) -> Result<RawResponse, generated::wirespec::WirespecError> {
         |        assert_eq!(request.method, "GET", "Method should be GET");
         |        assert_eq!(request.path[0], "todos", "Path should start with todos");

@@ -85,7 +85,7 @@ pub struct RawResponse {
     pub body: Option<Vec<u8>>,
 }
 pub trait Transportation {
-    async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>;
+    fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>> + Send;
 }
 pub type Annotations = Vec<HashMap<String, Box<dyn std::any::Any>>>;
 pub trait GeneratorField<T> {
