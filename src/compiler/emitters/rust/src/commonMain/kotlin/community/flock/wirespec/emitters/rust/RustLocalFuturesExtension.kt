@@ -27,6 +27,10 @@ public class RustLocalFuturesExtension : IrExtension {
         matchingElements { raw: RawElement -> RawElement(raw.code.withoutBounds()) }
     }
 
+    /**
+     * The clients and `Transportation` are raw code in [RustEmitter], so their bounds are removed from the text, spelled
+     * exactly as the emitter writes them. Other `Send` and `Sync` bounds, such as those of `AnyValue`, stay.
+     */
     private fun String.withoutBounds(): String = this
         .replace("Serialization$SYNC", "Serialization")
         .replace("Transportation$SYNC", "Transportation")

@@ -380,7 +380,7 @@ private fun Expression.orMissingSegment(): Expression = (this as? ArrayIndexCall
 internal fun <T : Element> T.withSendFutures(): T = transform {
     matchingElements<Interface> { iface ->
         if (iface.name in asyncInterfaces) {
-            iface.copy(elements = iface.elements.map { if (it is LanguageFunction) it.copy(isAsync = false, returnType = (it.returnType ?: LanguageType.Unit).sendFuture()) else it })
+            iface.copy(elements = iface.elements.map { if (it is LanguageFunction && it.isAsync) it.copy(isAsync = false, returnType = (it.returnType ?: LanguageType.Unit).sendFuture()) else it })
         } else {
             iface
         }

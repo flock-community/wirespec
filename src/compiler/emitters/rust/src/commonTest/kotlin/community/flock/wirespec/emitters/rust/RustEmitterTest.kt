@@ -169,10 +169,12 @@ class RustEmitterTest {
 
         files.values.joinToString("\n").let { rust ->
             rust shouldNotContain "> + Send"
-            rust shouldNotContain " + Sync, T: Transportation"
+            rust shouldNotContain "Serialization + Sync"
+            rust shouldNotContain "Transportation + Sync"
         }
         files.getValue("endpoint/put_todo.rs") shouldContain "fn put_todo(&self, request: Request) -> impl std::future::Future<Output = Response>;"
         files.getValue("wirespec.rs") shouldContain "fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>>;"
+        files.getValue("rpc/get_user.rs") shouldContain "fn get_user(&self, id: &str) -> impl std::future::Future<Output = Response>;"
         files.getValue("client.rs") shouldContain "impl<S: Serialization, T: Transportation> put_todo::PutTodo::Call for Client<S, T>"
     }
 

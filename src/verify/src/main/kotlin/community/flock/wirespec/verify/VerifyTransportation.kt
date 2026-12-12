@@ -57,7 +57,7 @@ internal fun transportationCode(lang: Language): String = when (lang.emitter) {
 
     is RustEmitter -> """
         |use generated::wirespec::Transportation;
-        |struct MockTransport<'a, S: Serialization + Sync> {
+        |struct MockTransport<'a, S: Serialization> {
         |    serialization: &'a S,
         |}
         |impl<'a, S: Serialization + Sync> Transportation for MockTransport<'a, S> {
