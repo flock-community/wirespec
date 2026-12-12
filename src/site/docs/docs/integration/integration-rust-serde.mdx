@@ -76,8 +76,10 @@ pub trait BodyDeserializer {
 ```
 
 :::note
-- The structs of an endpoint (`Path`, `Queries`, `Request`, `Response200`) are left as they are. Paths, queries and
-  headers still go through the `PathSerializer` and `ParamSerializer` you provide.
+- The structs of an endpoint (`Path`, `Queries`, `Request`, `Response200`) are left as they are. Paths go through the
+  `PathSerializer` you provide, and queries and headers through the `ParamSerializer`, except a query parameter or
+  header whose type has no text form (a `type`, a union or a dict). That one goes through the `BodySerializer`, by
+  `write_body_param` and `read_body_param`, so its type must be a serde type as well.
 - With the serde bound, every body must be a serde type. An `Any` is an `AnyValue`, which is not, so a type with a
   field of type `Any` and an endpoint with such a body do not compile with this extension.
 :::
