@@ -218,6 +218,7 @@ that name replaces the fully qualified class name; in Gradle you reference the c
 | `KotestDsl`                | Kotlin              | Adds a Kotest scenario DSL for every model, endpoint, channel and rpc — see [Kotest](../integration/integration-kotest.mdx)            |
 | `KotlinxSerialization`     | Kotlin              | Adds `@Serializable`/`@SerialName` to every model — see [kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx) |
 | `RustSerde`                | Rust                | Makes every model a serde type, written under its Wirespec names — see [Serde](../integration/integration-rust-serde.mdx)             |
+| `RustSerdeSkipNone`        | Rust                | Leaves an optional field without a value out of the JSON, instead of writing `null`, with `RustSerde` — see [Serde](../integration/integration-rust-serde.mdx#optional-fields) |
 | `SpringMappingAnnotations` | Java, Kotlin        | Adds Spring MVC mapping annotations to every endpoint handler — see [Spring](../integration/integration-spring.mdx)                   |
 | `SpringNativeHints`        | Java, Kotlin        | Adds a `WirespecNativeHints` class that registers the models and endpoints for GraalVM native images                                  |
 

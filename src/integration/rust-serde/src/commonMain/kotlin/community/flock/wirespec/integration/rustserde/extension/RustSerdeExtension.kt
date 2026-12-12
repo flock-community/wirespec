@@ -55,10 +55,6 @@ public class RustSerdeExtension : IrExtension {
         else -> this
     }
 
-    // An endpoint has structs of its own, and one of them can share its name with a model. Only a file in the model
-    // directory declares a model.
-    private fun LanguageFile.isModel(): Boolean = name.value().substringBeforeLast('/', "").substringAfterLast('/') == MODEL_DIRECTORY
-
     private fun LanguageFile.isSharedModule(): Boolean = name.value().substringAfterLast('/') == SHARED_MODULE
 
     private fun Element.withSerde(models: Map<String, Model>): List<Element> = when (this) {
@@ -74,10 +70,11 @@ public class RustSerdeExtension : IrExtension {
     }
 
     // The emitter writes a field in snake case, so the Wirespec name comes from the definition: both list the fields
-    // in the same order.
-    private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = copy(
-        fields = fieldList().zip(type.shape.fields) { field, definition -> listOf(rename(definition.identifier.value), field) }.flatten(),
-    )
+    // in the same order. An attribute that another extension put on a field stays.
+    private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = fieldList()
+        .zip(type.shape.fields) { field, definition -> field to definition.identifier.value }
+        .toMap()
+        .let { names -> copy(fields = fields.flatMap { element -> (element as? Field)?.let(names::get)?.let { listOf(rename(it), element) } ?: listOf(element) }) }
 
     private fun Enum.labelSerialization(): RawElement = name.pascalCase().let { enum ->
         RawElement(
@@ -105,7 +102,6 @@ public class RustSerdeExtension : IrExtension {
         ?: this
 
     private companion object {
-        const val MODEL_DIRECTORY = "model"
         const val SHARED_MODULE = "wirespec"
 
         val DERIVE = RawElement("#[derive(serde::Serialize, serde::Deserialize)]")
@@ -120,3 +116,7 @@ public class RustSerdeExtension : IrExtension {
         fun rename(name: String) = RawElement("#[serde(rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\")]")
     }
 }
+
+// An endpoint has structs of its own, and one of them can share its name with a model. Only a file in the model
+// directory declares a model.
+internal fun LanguageFile.isModel(): Boolean = name.value().substringBeforeLast('/', "").substringAfterLast('/') == "model"

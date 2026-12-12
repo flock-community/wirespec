@@ -13,6 +13,7 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.utils.NoLogger
 import community.flock.wirespec.compiler.utils.noLogger
 import community.flock.wirespec.emitters.rust.RustEmitter
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlin.test.Test
@@ -108,5 +109,24 @@ class RustSerdeExtensionTest {
     fun `Without the extension nothing refers to serde`() {
         RustEmitter(PackageName("generated"), EmitShared(true)).emit(parse(), noLogger)
             .forEach { it.result shouldNotContain "serde" }
+    }
+
+    @Test
+    fun `An absent optional field is written as null, unless absent optionals are skipped`() {
+        file("model/item") shouldNotContain "skip_serializing_if"
+        listOf(
+            nonEmptyListOf(RustSerdeExtension(), RustSerdeSkipNoneExtension()),
+            nonEmptyListOf(RustSerdeSkipNoneExtension(), RustSerdeExtension()),
+        ).forEach { extensions ->
+            RustEmitter(PackageName("generated"), EmitShared(true))
+                .applyExtensions(extensions)
+                .emit(parse(), noLogger)
+                .single { it.file == "generated/model/item.rs" }.result.let {
+                    it shouldContain "#[serde(rename = \"itemId\")]\n    pub item_id: ItemId,"
+                    it shouldContain "#[serde(default, skip_serializing_if = \"Option::is_none\")]"
+                    it shouldContain "#[serde(rename = \"first-name\")]"
+                    it.substringAfter("pub item_id").substringBefore("pub first_name").lines().filter { line -> "serde" in line }.size shouldBe 2
+                }
+        }
     }
 }
