@@ -58,6 +58,11 @@ public abstract class BaseWirespecTask : DefaultTask() {
 
     @get:Input
     @get:Optional
+    @get:Option(option = "sharedPackageName", description = "package of the shared code, instead of community.flock.wirespec.<language>")
+    public abstract val sharedPackageName: Property<String>
+
+    @get:Input
+    @get:Optional
     public abstract val extensionClasses: ListProperty<Class<*>>
 
     @get:Input
@@ -99,7 +104,7 @@ public abstract class BaseWirespecTask : DefaultTask() {
     }
 
     protected fun packageNameValue(): PackageName = packageName.getOrElse(DEFAULT_GENERATED_PACKAGE_STRING).let(PackageName::invoke)
-    protected fun sharedValue(): EmitShared = shared.getOrElse(false).let(EmitShared::invoke)
+    protected fun sharedValue(): EmitShared = EmitShared(shared.getOrElse(false), sharedPackageName.orNull)
 
     protected fun extensionInstances(language: FileExtension): List<IrExtension> = extensionClasses.getOrElse(emptyList()).mapNotNull { extensionClass ->
         try {

@@ -22,6 +22,8 @@ The `Compile` operation transforms Wirespec source code into emitted output file
 - **language:** The target language for code generation (e.g., `Java`, `Kotlin`, `TypeScript`, `Python`, `Wirespec`, `OpenAPIV2`, `OpenAPIV3`, `AsyncAPI`). A run generates one language: run the plugin once per language to generate several.
 - **package name:** The package name for the generated code.
 - **share:** A flag to indicate whether shared code should be emitted.
+- **shared package name:** The package of the shared code, instead of `community.flock.wirespec.<language>`, see
+  [The package of the shared code](#the-package-of-the-shared-code).
 - **spec title and version:** The title and version of the document, instead of the ones the spec declares, see
   [The title and version of the spec](#the-title-and-version-of-the-spec).
 - **strict:** A flag to enable strict mode during compilation.
@@ -154,6 +156,36 @@ tasks.register<CompileWirespecTask>("wirespec-asyncapi") {
 
 The other languages write no title or version and leave both alone. An emitter of your own that writes a document with
 a title and version implements `SpecInfoEmitter` to receive them.
+
+## The package of the shared code
+
+The shared code is the `Wirespec` object the generated code builds on. In Java, Kotlin and Scala it goes into
+`community.flock.wirespec.<language>`, the package the Wirespec integrations, such as Spring and Jackson, are built on.
+That suits an application. A library that publishes generated code with the shared code in it needs a package of its
+own. Otherwise an application that uses the library and Wirespec itself has two `community.flock.wirespec.kotlin.Wirespec`
+classes on its classpath, and when their Wirespec versions differ, its own generated code may not compile against the
+library's copy. Set the shared package name, and the generated code imports the shared code from there:
+
+| Plugin | Shared package name |
+|--------|---------------------|
+| CLI    | `--shared-package`  |
+| Maven  | `sharedPackageName` |
+| Gradle | `sharedPackageName` |
+
+```kotlin
+tasks.register<CompileWirespecTask>("wirespec-kotlin") {
+    input = layout.projectDirectory.dir("src/main/wirespec")
+    output = layout.buildDirectory.dir("generated/wirespec")
+    language.set(Language.Kotlin)
+    packageName.set("com.example.client.wirespec")
+    shared.set(true)
+    sharedPackageName.set("com.example.client.wirespec")
+}
+```
+
+The Wirespec integrations expect the shared code in `community.flock.wirespec.<language>`, so they don't work with
+shared code in a package of your own. With `shared` off and the package set, the generated code imports the shared code
+from a package that another module emits it into.
 
 ## IR extensions
 

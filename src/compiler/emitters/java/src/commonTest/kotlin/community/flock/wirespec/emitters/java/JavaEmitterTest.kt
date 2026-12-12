@@ -6,6 +6,7 @@ import community.flock.wirespec.compiler.core.EmitContext
 import community.flock.wirespec.compiler.core.FileUri
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.emit.FileExtension
+import community.flock.wirespec.compiler.core.emit.PackageName
 import community.flock.wirespec.compiler.core.ir.extension.SyncExtension
 import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
 import community.flock.wirespec.compiler.core.ir.generator.JavaGenerator
@@ -32,6 +33,8 @@ import community.flock.wirespec.compiler.utils.NoLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -159,6 +162,17 @@ class JavaEmitterTest {
     fun sharedOutputTest() {
         val emitter = JavaEmitter(emitShared = EmitShared(true))
         emitter.emitShared()?.let(JavaGenerator::generate) shouldBe EmitterFixtures.sharedOutputTest
+    }
+
+    @Test
+    fun sharedPackageNameTest() {
+        val emitter = JavaEmitter(emitShared = EmitShared(true, PackageName("community.flock.example.wirespec")))
+
+        emitter.emitShared()?.let(JavaGenerator::generate).orEmpty() shouldStartWith "package community.flock.example.wirespec"
+        CompileMinimalEndpointTest.compiler { emitter }.shouldBeRight().run {
+            shouldContain("import community.flock.example.wirespec.Wirespec")
+            shouldNotContain("community.flock.wirespec.java")
+        }
     }
 
     private fun EmitContext.emitFirst(node: Definition) = emitters.map {

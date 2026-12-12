@@ -77,6 +77,14 @@ public abstract class BaseMojo : AbstractMojo() {
     protected var shared: Boolean = true
 
     /**
+     * Specifies the package of the shared Wirespec code, instead of `community.flock.wirespec.<language>`. The generated
+     * code imports it from there. Set it in a library that publishes generated code, so its shared code doesn't clash
+     * with the one of an application on another Wirespec version.
+     */
+    @Parameter
+    protected var sharedPackageName: String? = null
+
+    /**
      * Specifies the IR extensions to apply when an emitter is an [IrEmitter], in order: the name of an extension bundled
      * with the plugin ([Extension], `Jackson` for `JacksonExtension`) or the fully qualified name of an [IrExtension]
      * class. A bundled extension applies to the languages it supports, an extension of your own to every language.
@@ -156,13 +164,13 @@ public abstract class BaseMojo : AbstractMojo() {
 
     // Not an extension on Class: its getPackageName() would shadow the packageName parameter.
     private fun extensionInstance(extensionClass: Class<*>, language: FileExtension): IrExtension? = when (val bundled = Extension.of(extensionClass.kotlin)) {
-        null -> extensionClass.instantiate<IrExtension>(PackageName(packageName), EmitShared(shared), language)
+        null -> extensionClass.instantiate<IrExtension>(PackageName(packageName), EmitShared(shared, sharedPackageName), language)
         else -> bundled.toIrExtension(PackageName(packageName), language)
     }
 
     protected val emitter: Emitter
         get() = language
-            .toEmitter(PackageName(packageName), EmitShared(shared), SpecInfo(specTitle, specVersion))
+            .toEmitter(PackageName(packageName), EmitShared(shared, sharedPackageName), SpecInfo(specTitle, specVersion))
             .let { it.withExtensions(listOfNotNull(SyncExtension(it.extension).takeIf { sync }) + extensionInstances(it.extension)) }
 
     protected fun getClassLoader(project: MavenProject): ClassLoader = try {

@@ -674,7 +674,7 @@ object Ast {
                     ),
                 ),
             ),
-            extends = emptyList(),
+            extends = listOf(Reference.Custom(value = "OneofGET200ResponseBody", isNullable = false)),
         ),
         Type(
             comment = null,
@@ -692,7 +692,7 @@ object Ast {
                     ),
                 ),
             ),
-            extends = emptyList(),
+            extends = listOf(Reference.Custom(value = "OneofGET200ResponseBody", isNullable = false)),
         ),
         Type(
             comment = null,
@@ -728,7 +728,7 @@ object Ast {
                     ),
                 ),
             ),
-            extends = emptyList(),
+            extends = listOf(Reference.Custom(value = "OneofGET200ResponseBody", isNullable = false)),
         ),
         Type(
             comment = null,
@@ -746,7 +746,7 @@ object Ast {
                     ),
                 ),
             ),
-            extends = emptyList(),
+            extends = listOf(Reference.Custom(value = "OneofGET200ResponseBody", isNullable = false)),
         ),
     )
 

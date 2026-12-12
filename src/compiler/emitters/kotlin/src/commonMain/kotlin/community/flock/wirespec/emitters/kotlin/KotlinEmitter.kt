@@ -2,7 +2,6 @@ package community.flock.wirespec.emitters.kotlin
 
 import community.flock.wirespec.compiler.core.addBackticks
 import community.flock.wirespec.compiler.core.emit.DEFAULT_GENERATED_PACKAGE_STRING
-import community.flock.wirespec.compiler.core.emit.DEFAULT_SHARED_PACKAGE_STRING
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.emit.FileExtension
 import community.flock.wirespec.compiler.core.emit.HasPackageName
@@ -71,10 +70,12 @@ public open class KotlinEmitter(
 
     override val extension: FileExtension = FileExtension.Kotlin
 
+    private val sharedPackageName: PackageName = emitShared.packageNameOr("kotlin")
+
     override val supportsDefaults: Boolean = true
 
     private val wirespecImports = listOf(
-        import("$DEFAULT_SHARED_PACKAGE_STRING.kotlin", "Wirespec"),
+        import(sharedPackageName.value, "Wirespec"),
         import("kotlin.reflect", "typeOf"),
     )
 
@@ -131,11 +132,9 @@ public open class KotlinEmitter(
 
     override fun emitShared(): File? {
 
-        val packageName = PackageName("$DEFAULT_SHARED_PACKAGE_STRING.kotlin")
-
         val clientServer = convertClientServer()
 
-        val wirespecShared = packageName.convert()
+        val wirespecShared = sharedPackageName.convert()
             .transform {
                 matchingElements { file: File ->
                     val (packageElements, rest) = file.elements.partition { it is Package }

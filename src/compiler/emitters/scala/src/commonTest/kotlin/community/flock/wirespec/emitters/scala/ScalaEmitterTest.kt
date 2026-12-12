@@ -5,6 +5,7 @@ import arrow.core.nonEmptySetOf
 import community.flock.wirespec.compiler.core.EmitContext
 import community.flock.wirespec.compiler.core.FileUri
 import community.flock.wirespec.compiler.core.emit.EmitShared
+import community.flock.wirespec.compiler.core.emit.PackageName
 import community.flock.wirespec.compiler.core.ir.generator.ScalaGenerator
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Definition
@@ -30,6 +31,8 @@ import community.flock.wirespec.compiler.utils.NoLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -195,6 +198,17 @@ class ScalaEmitterTest {
 
         val emitter = ScalaEmitter(emitShared = EmitShared(true))
         emitter.emitShared()?.let(ScalaGenerator::generate) shouldBe expected
+    }
+
+    @Test
+    fun sharedPackageNameTest() {
+        val emitter = ScalaEmitter(emitShared = EmitShared(true, PackageName("community.flock.example.wirespec")))
+
+        emitter.emitShared()?.let(ScalaGenerator::generate).orEmpty() shouldStartWith "package community.flock.example.wirespec"
+        CompileMinimalEndpointTest.compiler { emitter }.shouldBeRight().run {
+            shouldContain("import community.flock.example.wirespec.Wirespec")
+            shouldNotContain("community.flock.wirespec.scala")
+        }
     }
 
     private fun EmitContext.emitFirst(node: Definition) = emitters.map {

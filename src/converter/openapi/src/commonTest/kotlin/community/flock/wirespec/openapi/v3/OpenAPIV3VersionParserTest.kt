@@ -129,7 +129,7 @@ abstract class OpenAPIV3VersionParserTest(private val resourceDir: String) {
                         ),
                     ),
                 ),
-                extends = emptyList(),
+                extends = listOf(Custom("Animal", false)),
             ),
             Type(
                 comment = null,
@@ -144,7 +144,7 @@ abstract class OpenAPIV3VersionParserTest(private val resourceDir: String) {
                         ),
                     ),
                 ),
-                extends = emptyList(),
+                extends = listOf(Custom("Animal", false)),
             ),
             Union(
                 comment = null,

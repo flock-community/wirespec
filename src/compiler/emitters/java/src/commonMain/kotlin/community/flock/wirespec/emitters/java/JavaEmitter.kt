@@ -1,7 +1,6 @@
 package community.flock.wirespec.emitters.java
 
 import community.flock.wirespec.compiler.core.emit.DEFAULT_GENERATED_PACKAGE_STRING
-import community.flock.wirespec.compiler.core.emit.DEFAULT_SHARED_PACKAGE_STRING
 import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.emit.FileExtension
 import community.flock.wirespec.compiler.core.emit.HasPackageName
@@ -55,9 +54,11 @@ public open class JavaEmitter(
 
     override val extension: FileExtension = FileExtension.Java
 
+    private val sharedPackageName: PackageName = emitShared.packageNameOr("java")
+
     override fun transformTestFile(file: File): File = file.transformTypeDescriptors()
 
-    private val wirespecImports = listOf(import("$DEFAULT_SHARED_PACKAGE_STRING.java", "Wirespec"))
+    private val wirespecImports = listOf(import(sharedPackageName.value, "Wirespec"))
 
     private val sanitizationConfig = SanitizationConfig(
         reservedKeywords = reservedKeywords,
@@ -70,8 +71,6 @@ public open class JavaEmitter(
     )
 
     override fun emitShared(): File? {
-
-        val packageName = PackageName("$DEFAULT_SHARED_PACKAGE_STRING.java")
 
         val imports = listOf(
             import("java.lang.reflect", "Type"),
@@ -107,7 +106,7 @@ public open class JavaEmitter(
                 ),
             )
 
-        val wirespecShared = packageName.convert()
+        val wirespecShared = sharedPackageName.convert()
             .transform {
                 matchingElements { file: File ->
                     val (packageElements, rest) = file.elements.partition { it is Package }

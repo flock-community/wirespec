@@ -55,7 +55,9 @@ import community.flock.kotlinx.openapi.bindings.SchemaOrReferenceOrBoolean
 import community.flock.kotlinx.openapi.bindings.SecuritySchemeOrReference
 import community.flock.kotlinx.openapi.bindings.Server
 import community.flock.kotlinx.openapi.bindings.StatusCode
+import community.flock.wirespec.compiler.core.FileUri
 import community.flock.wirespec.compiler.core.ModuleContent
+import community.flock.wirespec.compiler.core.parse.ParseOptions
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Annotation
 import community.flock.wirespec.compiler.core.parse.ast.Definition
@@ -64,12 +66,15 @@ import community.flock.wirespec.compiler.core.parse.ast.Endpoint
 import community.flock.wirespec.compiler.core.parse.ast.Enum
 import community.flock.wirespec.compiler.core.parse.ast.Field
 import community.flock.wirespec.compiler.core.parse.ast.FieldIdentifier
+import community.flock.wirespec.compiler.core.parse.ast.Module
 import community.flock.wirespec.compiler.core.parse.ast.Reference
 import community.flock.wirespec.compiler.core.parse.ast.Shape
 import community.flock.wirespec.compiler.core.parse.ast.Type
 import community.flock.wirespec.compiler.core.parse.ast.Union
+import community.flock.wirespec.compiler.core.validate.Validator
 import community.flock.wirespec.converter.common.Parser
 import community.flock.wirespec.converter.common.toDefaultValue
+import community.flock.wirespec.converter.common.withValidEnumDefaults
 import community.flock.wirespec.openapi.common.LinkInfo
 import community.flock.wirespec.openapi.common.OAuthFlowInfo
 import community.flock.wirespec.openapi.common.SecuritySchemeInfo
@@ -118,6 +123,26 @@ public object OpenAPIV3Parser : Parser {
         .resolveEndpointNameCollisions()
         .toNonEmptyListOrNull()
         .let { requireNotNull(it) { "Cannot yield empty AST for OpenAPI v3" } }
+        .let(::validateDefinitions)
+}
+
+private fun validateDefinitions(definitions: NonEmptyList<Definition>): NonEmptyList<Definition> {
+    val definitionsWithValidEnumDefaults = definitions.map { it.withValidEnumDefaults(definitions) }
+    val ast = AST(
+        modules = arrow.core.nonEmptyListOf(
+            Module(
+                fileUri = FileUri(""),
+                statements = definitionsWithValidEnumDefaults,
+                annotations = emptyList(),
+            ),
+        ),
+        annotations = emptyList(),
+    )
+
+    return Validator.validate(ParseOptions(), ast).fold(
+        { errors -> error(errors.joinToString("; ") { it.message }) },
+        { validated -> validated.modules.first().statements },
+    )
 }
 
 private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
@@ -223,7 +248,7 @@ private fun OpenAPIV3Model.parseParameters(): List<Definition> = flatMapRequests
     val parameters = resolveParameters(pathItem.parameters) + resolveParameters(operation.parameters)
     val name = operation.toName() ?: (path.toName() + method.name)
     parameters.flatMap { parameter ->
-        parameter.schema?.let { flattenSchemaOrRef(it, className(name, "Parameter", parameter.name)) } ?: emptyList()
+        parameter.schema?.let { flattenSchemaOrRef(it, className(name, "Parameter", parameter.name), mutableSetOf()) } ?: emptyList()
     }
 }
 
@@ -233,9 +258,9 @@ private fun OpenAPIV3Model.parseRequestBody(): List<Definition> = flatMapRequest
         .flatMap { (_, mediaObject) ->
             when (val schema = mediaObject.schema) {
                 is Schema -> when (schema.primitiveType) {
-                    null, OpenAPIV30Type.OBJECT -> flatten(schema, className(name, "RequestBody"))
+                    null, OpenAPIV30Type.OBJECT -> flatten(schema, className(name, "RequestBody"), mutableSetOf())
 
-                    OpenAPIV30Type.ARRAY -> schema.items?.let { flattenSchemaOrRef(it, className(name, "RequestBody")) }.orEmpty()
+                    OpenAPIV30Type.ARRAY -> schema.items?.let { flattenSchemaOrRef(it, className(name, "RequestBody"), mutableSetOf()) }.orEmpty()
 
                     else -> emptyList()
                 }
@@ -435,121 +460,129 @@ private fun Link.toLinkInfo(name: String): LinkInfo = LinkInfo(
 
 private fun JsonElement.asLinkExpression(): String = (this as? JsonPrimitive)?.contentOrNull ?: toString()
 
-private fun OpenAPIV3Model.flatten(schemaObject: Schema, name: String): List<Definition> {
-    val oneOf = schemaObject.oneOf
-    val anyOf = schemaObject.anyOf
-    return when {
-        schemaObject.additionalProperties.exists() -> when (schemaObject.additionalProperties) {
-            is BooleanValue -> emptyList()
-            else ->
-                schemaObject.additionalProperties
-                    ?.let { resolve(it) }
-                    ?.takeIf { it.properties != null }
-                    ?.let { flatten(it, name) }
-                    ?: emptyList()
-        }
+private fun OpenAPIV3Model.flatten(schemaObject: Schema, name: String, visited: MutableSet<Schema> = mutableSetOf()): List<Definition> {
+    if (!visited.add(schemaObject)) return emptyList()
+    return try {
+        val oneOf = schemaObject.oneOf
+        val anyOf = schemaObject.anyOf
+        when {
+            schemaObject.additionalProperties.exists() -> when (val additionalProperties = schemaObject.additionalProperties) {
+                is BooleanValue -> emptyList()
+                // Avoid infinite recursion for maps like additionalProperties:  DecisionTree
+                is OpenAPIReference -> emptyList()
+                is Schema ->
+                    additionalProperties
+                        .takeIf { it.properties != null }
+                        ?.let { flatten(it, name, visited) }
+                        ?: emptyList()
+                null -> emptyList()
+            }
 
-        oneOf != null || anyOf != null -> listOf(
-            Union(
-                comment = null,
-                annotations = schemaObject.description.toDescriptionAnnotationList(),
-                identifier = DefinitionIdentifier(name.sanitize()),
-                entries = oneOf
-                    .orEmpty()
-                    .mapIndexed { index, it ->
-                        when (it) {
-                            is OpenAPIReference -> toReference(it, false)
-                            is Schema -> toReference(it, false, className(name, index.toString()))
-                        }
-                    }
-                    .toSet(),
-
-            ),
-        )
-            .plus(
-                oneOf.orEmpty().flatMapIndexed { index, it ->
-                    when (it) {
-                        is OpenAPIReference -> emptyList()
-                        is Schema -> flatten(it, className(name, index.toString()))
-                    }
-                },
-            )
-
-        schemaObject.allOf != null -> listOf(
-            Type(
-                comment = null,
-                annotations = schemaObject.description.toDescriptionAnnotationList(),
-                identifier = DefinitionIdentifier(name.sanitize()),
-                shape = Shape(
-                    schemaObject.allOf.orEmpty().flatMap { toField(resolve(it), name) }
-                        .distinctBy { it.identifier },
-                ),
-                extends = emptyList(),
-            ),
-        )
-            .plus(
-                schemaObject.allOf!!
-                    .flatMap {
-                        when (it) {
-                            is OpenAPIReference -> resolveSchemaRef(it).second.properties.orEmpty()
-                            is Schema -> it.properties.orEmpty()
-                        }
-                            .flatMap { (key, value) ->
-                                flattenSchemaOrRef(value, className(name, key))
+            oneOf != null || anyOf != null -> listOf(
+                Union(
+                    comment = null,
+                    annotations = schemaObject.description.toDescriptionAnnotationList(),
+                    identifier = DefinitionIdentifier(name.sanitize()),
+                    entries = oneOf
+                        .orEmpty()
+                        .mapIndexed { index, it ->
+                            when (it) {
+                                is OpenAPIReference -> toReference(it, false)
+                                is Schema -> toReference(it, false, className(name, index.toString()))
                             }
-                    },
-            )
+                        }
+                        .toSet(),
 
-        schemaObject.enum != null ->
-            schemaObject.enum!!
-                .map { it.content }
-                .toSet()
-                .let {
-                    listOf(
-                        Enum(
+                ),
+            )
+                .plus(
+                    oneOf.orEmpty().flatMapIndexed { index, it ->
+                        when (it) {
+                            is OpenAPIReference -> emptyList()
+                            is Schema -> flatten(it, className(name, index.toString()), visited)
+                        }
+                    },
+                )
+
+            schemaObject.allOf != null -> listOf(
+                Type(
+                    comment = null,
+                    annotations = schemaObject.description.toDescriptionAnnotationList(),
+                    identifier = DefinitionIdentifier(name.sanitize()),
+                    shape = Shape(
+                        schemaObject.allOf.orEmpty().flatMap { toField(resolve(it), name) }
+                            .distinctBy { it.identifier },
+                    ),
+                    extends = emptyList(),
+                ),
+            )
+                .plus(
+                    schemaObject.allOf!!
+                        .flatMap {
+                            when (it) {
+                                is OpenAPIReference -> resolveSchemaRef(it).second.properties.orEmpty()
+                                is Schema -> it.properties.orEmpty()
+                            }
+                                .flatMap { (key, value) ->
+                                    flattenSchemaOrRef(value, className(name, key), visited)
+                                }
+                        },
+                )
+
+            schemaObject.enum != null ->
+                schemaObject.enum!!
+                    .map { it.content }
+                    .toSet()
+                    .let {
+                        listOf(
+                            Enum(
+                                comment = null,
+                                annotations = schemaObject.description.toDescriptionAnnotationList(),
+                                identifier = DefinitionIdentifier(name),
+                                entries = it,
+                            ),
+                        )
+                    }
+
+            else -> when (schemaObject.primitiveType) {
+                null, OpenAPIV30Type.OBJECT -> {
+                    val fields = schemaObject.properties.orEmpty().flatMap { (key, value) ->
+                        flattenSchemaOrRef(value, className(name, key), visited)
+                    }
+                    val schema = listOf(
+                        Type(
                             comment = null,
                             annotations = schemaObject.description.toDescriptionAnnotationList(),
                             identifier = DefinitionIdentifier(name),
-                            entries = it,
+                            shape = Shape(toField(schemaObject, name)),
+                            extends = emptyList(),
                         ),
                     )
+
+                    schema + fields
                 }
 
-        else -> when (schemaObject.primitiveType) {
-            null, OpenAPIV30Type.OBJECT -> {
-                val fields = schemaObject.properties.orEmpty().flatMap { (key, value) ->
-                    flattenSchemaOrRef(value, className(name, key))
-                }
-                val schema = listOf(
-                    Type(
-                        comment = null,
-                        annotations = schemaObject.description.toDescriptionAnnotationList(),
-                        identifier = DefinitionIdentifier(name),
-                        shape = Shape(toField(schemaObject, name)),
-                        extends = emptyList(),
-                    ),
-                )
-
-                schema + fields
-            }
-
-            OpenAPIV30Type.ARRAY ->
-                schemaObject.items
-                    ?.let {
-                        when (it) {
-                            is OpenAPIReference -> emptyList()
-                            is Schema -> flatten(it, className(name, "array"))
+                OpenAPIV30Type.ARRAY ->
+                    schemaObject.items
+                        ?.let {
+                            when (it) {
+                                is OpenAPIReference -> emptyList()
+                                is Schema -> flatten(it, className(name, "array"), visited)
+                            }
                         }
-                    }
-                    ?: emptyList()
+                        ?: emptyList()
 
-            else -> emptyList()
+                else -> emptyList()
+            }
         }
+    } finally {
+        // Track only the active recursion stack, not all previously seen schemas.
+        visited.remove(schemaObject)
     }
 }
 
-private fun OpenAPIV3Model.flattenSchemaOrRef(schemaOrReference: SchemaOrReference, name: String): List<Definition> = when (schemaOrReference) {
-    is Schema -> flatten(schemaOrReference, name)
+private fun OpenAPIV3Model.flattenSchemaOrRef(schemaOrReference: SchemaOrReference, name: String, visited: MutableSet<Schema> = mutableSetOf()): List<Definition> = when (schemaOrReference) {
+    is Schema -> flatten(schemaOrReference, name, visited)
     is OpenAPIReference -> emptyList()
 }
 
