@@ -594,8 +594,8 @@ private val sharedAnyValue = RawElement(
 
 /**
  * What can go wrong with a message from outside. The generated code returns the first four when it reads a raw
- * request or response, and `Deserialization` for a path segment that is not percent-encoded. `Deserialization` and
- * `Transport` are for the deserializers and the transport you provide.
+ * request or response, and `Deserialization` for a path segment with a malformed percent escape. `Deserialization`
+ * and `Transport` are for the deserializers and the transport you provide.
  */
 private val sharedErrorAndServer = listOf(
     RawElement(
