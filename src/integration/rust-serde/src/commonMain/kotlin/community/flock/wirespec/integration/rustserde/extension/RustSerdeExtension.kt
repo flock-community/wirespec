@@ -13,6 +13,7 @@ import community.flock.wirespec.compiler.core.ir.Namespace
 import community.flock.wirespec.compiler.core.ir.Package
 import community.flock.wirespec.compiler.core.ir.RawElement
 import community.flock.wirespec.compiler.core.ir.Struct
+import community.flock.wirespec.compiler.core.ir.Type
 import community.flock.wirespec.compiler.core.ir.Union
 import community.flock.wirespec.compiler.core.ir.extension.IrExtension
 import community.flock.wirespec.compiler.core.ir.fieldList
@@ -29,7 +30,8 @@ import community.flock.wirespec.compiler.core.parse.ast.Union as UnionDefinition
  * Makes the generated Rust models serializable with [serde](https://serde.rs), in the JSON form of the contract:
  *
  * - a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name: `item_id` is
- *   written as `itemId`;
+ *   written as `itemId`. An optional field without a value is left out, like the TypeScript emitter does, not written
+ *   as `null`;
  * - a refined type derives them as `#[serde(transparent)]`, so it is written as the value it wraps;
  * - an enum is written as its label, the Wirespec name of the entry;
  * - a union derives them as `#[serde(untagged)]`: a member is written as it is, without a property that names it,
@@ -55,6 +57,10 @@ public class RustSerdeExtension : IrExtension {
         else -> this
     }
 
+    // An endpoint has structs of its own, and one of them can share its name with a model. Only a file in the model
+    // directory declares a model.
+    private fun LanguageFile.isModel(): Boolean = name.value().substringBeforeLast('/', "").substringAfterLast('/') == MODEL_DIRECTORY
+
     private fun LanguageFile.isSharedModule(): Boolean = name.value().substringAfterLast('/') == SHARED_MODULE
 
     private fun Element.withSerde(models: Map<String, Model>): List<Element> = when (this) {
@@ -70,11 +76,14 @@ public class RustSerdeExtension : IrExtension {
     }
 
     // The emitter writes a field in snake case, so the Wirespec name comes from the definition: both list the fields
-    // in the same order. An attribute that another extension put on a field stays.
-    private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = fieldList()
-        .zip(type.shape.fields) { field, definition -> field to rename(definition.identifier.value) }
-        .toMap<Element, Element>()
-        .let { renames -> copy(fields = fields.flatMap { listOfNotNull(renames[it], it) }) }
+    // in the same order.
+    private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = copy(
+        fields = fieldList().zip(type.shape.fields) { field, definition -> listOf(field.serdeAttribute(definition.identifier.value), field) }.flatten(),
+    )
+
+    private fun Field.serdeAttribute(name: String): RawElement = RawElement(
+        listOfNotNull(rename(name), SKIP_NONE.takeIf { type is Type.Nullable }).joinToString(", ", "#[serde(", ")]"),
+    )
 
     private fun Enum.labelSerialization(): RawElement = name.pascalCase().let { enum ->
         RawElement(
@@ -102,6 +111,7 @@ public class RustSerdeExtension : IrExtension {
         ?: this
 
     private companion object {
+        const val MODEL_DIRECTORY = "model"
         const val SHARED_MODULE = "wirespec"
 
         val DERIVE = RawElement("#[derive(serde::Serialize, serde::Deserialize)]")
@@ -113,10 +123,8 @@ public class RustSerdeExtension : IrExtension {
             "fn deserialize_body<T: 'static>" to "fn deserialize_body<T: serde::de::DeserializeOwned + 'static>",
         )
 
-        fun rename(name: String) = RawElement("#[serde(rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\")]")
+        const val SKIP_NONE = "skip_serializing_if = \"Option::is_none\""
+
+        fun rename(name: String) = "rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
 }
-
-// An endpoint has structs of its own, and one of them can share its name with a model. Only a file in the model
-// directory declares a model.
-internal fun LanguageFile.isModel(): Boolean = name.value().substringBeforeLast('/', "").substringAfterLast('/') == "model"

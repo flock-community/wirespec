@@ -16,7 +16,8 @@ serializer covers all of them.
 
 The extension adds serde to the models in the `model` directory, in the JSON form of the contract:
 
-- a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name;
+- a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name. An optional field
+  without a value is left out, not written as `null`. See [Optional fields](#optional-fields);
 - a refined type is `#[serde(transparent)]`, so it is written as the value it wraps;
 - an enum is written as its label, the Wirespec name of the entry;
 - a union is `#[serde(untagged)]`: a member is written as it is, without a property that names it, like the
@@ -101,28 +102,17 @@ each of them reads a union that another one writes.
 
 ## Optional fields
 
-By default an optional field without a value is written as `null`: `{"current":"draft me","instruction":null}`. A
-missing field reads as `None` either way.
-
-To leave it out instead, as the TypeScript emitter does, add the `RustSerdeSkipNone` extension next to `RustSerde`:
-
-```shell
-wirespec compile -i ./wirespec -o ./src/generated -l Rust -p '' --shared -e RustSerde -e RustSerdeSkipNone
-```
-
-Every optional field of a model then gets one more attribute, and `{"current":"draft me"}` is written as it is:
+An optional field without a value is left out of the JSON, as the TypeScript emitter does:
+`DraftRequest { current: Some("draft me"), instruction: None }` is written as `{"current":"draft me"}`, not
+`{"current":"draft me","instruction":null}`. A missing field and a `null` both read as `None`.
 
 ```rust
-#[serde(rename = "instruction")]
-#[serde(default, skip_serializing_if = "Option::is_none")]
+#[serde(rename = "instruction", skip_serializing_if = "Option::is_none")]
 pub instruction: Option<String>,
 ```
 
-It is a choice for you to make, not a default: a server that reads `null` as a value, as a partial update does, takes
-an absent field and a `null` field as different requests. On the JVM, the serializer you configure decides this, such
-as Jackson's `NON_NULL` or kotlinx.serialization's `explicitNulls = false`. `serde_json` has no such setting: only an
-attribute on the field can, so it is an extension of its own. It needs `RustSerde`, without which serde's attributes
-do not compile.
+So a Rust client and a TypeScript client send the same request. A server that reads `null` as "clear this field", as
+a partial update does, gets an absent field from both.
 
 ## Setup
 

@@ -15,7 +15,7 @@ class ExtensionTest {
 
     @Test
     fun testExtensions() {
-        Extension.toString() shouldBe "Avro, GraphQLClient, Jackson, JvmBuilder, KotestDsl, KotlinxSerialization, RustSerde, RustSerdeSkipNone, SpringMappingAnnotations, SpringNativeHints"
+        Extension.toString() shouldBe "Avro, GraphQLClient, Jackson, JvmBuilder, KotestDsl, KotlinxSerialization, RustSerde, SpringMappingAnnotations, SpringNativeHints"
     }
 
     @Test
@@ -33,15 +33,15 @@ class ExtensionTest {
         FileExtension.entries.associateWith { language -> Extension.entries.filter { it.supports(language) } }
             .filterValues { it.isNotEmpty() } shouldBe mapOf(
             FileExtension.Java to listOf(Extension.Avro, Extension.GraphQLClient, Extension.Jackson, Extension.JvmBuilder, Extension.SpringMappingAnnotations, Extension.SpringNativeHints),
-            FileExtension.Kotlin to Extension.entries - Extension.RustSerde - Extension.RustSerdeSkipNone,
+            FileExtension.Kotlin to Extension.entries - Extension.RustSerde,
             FileExtension.Scala to listOf(Extension.GraphQLClient, Extension.JvmBuilder),
-            FileExtension.Rust to listOf(Extension.RustSerde, Extension.RustSerdeSkipNone),
+            FileExtension.Rust to listOf(Extension.RustSerde),
         )
     }
 
     @Test
     fun testUnsupportedLanguagesAreLeftOut() {
-        Extension.entries.toIrExtensions(packageName, FileExtension.Kotlin) shouldHaveSize Extension.entries.size - 2
+        Extension.entries.toIrExtensions(packageName, FileExtension.Kotlin) shouldHaveSize Extension.entries.size - 1
         Extension.entries.toIrExtensions(packageName, FileExtension.TypeScript).shouldBeEmpty()
         Extension.Avro.toIrExtension(packageName, FileExtension.TypeScript).shouldBeNull()
     }

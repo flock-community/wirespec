@@ -14,7 +14,6 @@ import community.flock.wirespec.integration.jvm.extension.JvmBuilderExtension
 import community.flock.wirespec.integration.kotest.extension.KotestDslExtension
 import community.flock.wirespec.integration.kotlinxserialization.extension.KotlinxSerializationExtension
 import community.flock.wirespec.integration.rustserde.extension.RustSerdeExtension
-import community.flock.wirespec.integration.rustserde.extension.RustSerdeSkipNoneExtension
 import community.flock.wirespec.integration.spring.extension.SpringMappingAnnotationsExtension
 import community.flock.wirespec.integration.spring.extension.SpringNativeHintsExtension
 import kotlin.reflect.KClass
@@ -27,7 +26,6 @@ public enum class Extension(private val type: KClass<out IrExtension>, private v
     KotestDsl(KotestDslExtension::class, setOf(FileExtension.Kotlin)),
     KotlinxSerialization(KotlinxSerializationExtension::class, setOf(FileExtension.Kotlin)),
     RustSerde(RustSerdeExtension::class, setOf(FileExtension.Rust)),
-    RustSerdeSkipNone(RustSerdeSkipNoneExtension::class, setOf(FileExtension.Rust)),
     SpringMappingAnnotations(SpringMappingAnnotationsExtension::class, setOf(FileExtension.Java, FileExtension.Kotlin)),
     SpringNativeHints(SpringNativeHintsExtension::class, setOf(FileExtension.Java, FileExtension.Kotlin)),
     ;
@@ -54,7 +52,6 @@ public fun Extension.toIrExtension(packageName: PackageName, language: FileExten
         Extension.KotestDsl -> KotestDslExtension(packageName)
         Extension.KotlinxSerialization -> KotlinxSerializationExtension()
         Extension.RustSerde -> RustSerdeExtension()
-        Extension.RustSerdeSkipNone -> RustSerdeSkipNoneExtension()
         Extension.SpringMappingAnnotations -> SpringMappingAnnotationsExtension(language)
         Extension.SpringNativeHints -> SpringNativeHintsExtension(packageName, language)
     }

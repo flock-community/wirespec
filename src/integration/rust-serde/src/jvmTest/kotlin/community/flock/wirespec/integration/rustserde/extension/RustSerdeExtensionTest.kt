@@ -44,7 +44,7 @@ class RustSerdeExtensionTest {
     private fun file(path: String): String = emitted.single { it.file == "generated/$path.rs" }.result
 
     @Test
-    fun `A type derives serde and renames every field to its Wirespec name`() {
+    fun `A type derives serde, renames every field to its Wirespec name and leaves an absent optional field out`() {
         file("model/item") shouldContain
             """
             |#[derive(Debug, Clone, Default, PartialEq)]
@@ -52,7 +52,7 @@ class RustSerdeExtensionTest {
             |pub struct Item {
             |    #[serde(rename = "itemId")]
             |    pub item_id: ItemId,
-            |    #[serde(rename = "first-name")]
+            |    #[serde(rename = "first-name", skip_serializing_if = "Option::is_none")]
             |    pub first_name: Option<String>,
             |}
             """.trimMargin()
@@ -108,32 +108,5 @@ class RustSerdeExtensionTest {
     fun `Without the extension nothing refers to serde`() {
         RustEmitter(PackageName("generated"), EmitShared(true)).emit(parse(), noLogger)
             .forEach { it.result shouldNotContain "serde" }
-    }
-
-    @Test
-    fun `An absent optional field is written as null, unless absent optionals are skipped`() {
-        file("model/item") shouldNotContain "skip_serializing_if"
-        mapOf(
-            nonEmptyListOf(RustSerdeExtension(), RustSerdeSkipNoneExtension()) to listOf(RENAME_FIRST_NAME, SKIP_NONE),
-            nonEmptyListOf(RustSerdeSkipNoneExtension(), RustSerdeExtension()) to listOf(SKIP_NONE, RENAME_FIRST_NAME),
-        ).forEach { (extensions, attributes) ->
-            RustEmitter(PackageName("generated"), EmitShared(true))
-                .applyExtensions(extensions)
-                .emit(parse(), noLogger)
-                .single { it.file == "generated/model/item.rs" }.result shouldContain
-                """
-                |pub struct Item {
-                |    #[serde(rename = "itemId")]
-                |    pub item_id: ItemId,
-                |    ${attributes[0]}
-                |    ${attributes[1]}
-                |    pub first_name: Option<String>,
-                """.trimMargin()
-        }
-    }
-
-    private companion object {
-        const val RENAME_FIRST_NAME = "#[serde(rename = \"first-name\")]"
-        const val SKIP_NONE = "#[serde(default, skip_serializing_if = \"Option::is_none\")]"
     }
 }
