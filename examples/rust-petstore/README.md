@@ -89,8 +89,8 @@ Each endpoint gets its own module. Take `endpoint/get_pet_by_id.rs` as an exampl
 - `GetPetById::Api` gives the path template, `/pet/{petId}`, and the method, `GET`.
 
 `RawRequest` and `RawResponse` are plain data: the method or status code, the path segments, the query parameters and
-headers as `HashMap<String, Vec<String>>`, and the body as `Option<Vec<u8>>`. An optional query parameter or header
-without a value is left out. A call goes through these steps:
+headers as `HashMap<String, Vec<String>>`, and the body as `Option<Vec<u8>>`. The path segments are percent-encoded.
+An optional query parameter or header without a value is left out. A call goes through these steps:
 
 ```text
 client                                                 server
@@ -145,7 +145,7 @@ code joins and splits a list such as `status=available&status=sold`.
 `async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>`. `Http`
 implements it with `reqwest`:
 
-1. It appends the path segments to the base URL, which percent-encodes them.
+1. It appends the path segments to the base URL. The generated code percent-encoded them already.
 2. It adds the query parameters and headers.
 3. It sends the body as `application/json`.
 4. It copies the status, headers and body into a `RawResponse`.
