@@ -13,7 +13,6 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.utils.NoLogger
 import community.flock.wirespec.compiler.utils.noLogger
 import community.flock.wirespec.emitters.rust.RustEmitter
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlin.test.Test
@@ -114,19 +113,27 @@ class RustSerdeExtensionTest {
     @Test
     fun `An absent optional field is written as null, unless absent optionals are skipped`() {
         file("model/item") shouldNotContain "skip_serializing_if"
-        listOf(
-            nonEmptyListOf(RustSerdeExtension(), RustSerdeSkipNoneExtension()),
-            nonEmptyListOf(RustSerdeSkipNoneExtension(), RustSerdeExtension()),
-        ).forEach { extensions ->
+        mapOf(
+            nonEmptyListOf(RustSerdeExtension(), RustSerdeSkipNoneExtension()) to listOf(RENAME_FIRST_NAME, SKIP_NONE),
+            nonEmptyListOf(RustSerdeSkipNoneExtension(), RustSerdeExtension()) to listOf(SKIP_NONE, RENAME_FIRST_NAME),
+        ).forEach { (extensions, attributes) ->
             RustEmitter(PackageName("generated"), EmitShared(true))
                 .applyExtensions(extensions)
                 .emit(parse(), noLogger)
-                .single { it.file == "generated/model/item.rs" }.result.let {
-                    it shouldContain "#[serde(rename = \"itemId\")]\n    pub item_id: ItemId,"
-                    it shouldContain "#[serde(default, skip_serializing_if = \"Option::is_none\")]"
-                    it shouldContain "#[serde(rename = \"first-name\")]"
-                    it.substringAfter("pub item_id").substringBefore("pub first_name").lines().filter { line -> "serde" in line }.size shouldBe 2
-                }
+                .single { it.file == "generated/model/item.rs" }.result shouldContain
+                """
+                |pub struct Item {
+                |    #[serde(rename = "itemId")]
+                |    pub item_id: ItemId,
+                |    ${attributes[0]}
+                |    ${attributes[1]}
+                |    pub first_name: Option<String>,
+                """.trimMargin()
         }
+    }
+
+    private companion object {
+        const val RENAME_FIRST_NAME = "#[serde(rename = \"first-name\")]"
+        const val SKIP_NONE = "#[serde(default, skip_serializing_if = \"Option::is_none\")]"
     }
 }
