@@ -70,7 +70,7 @@ src/transportation.rs   Transportation: HTTP with reqwest
 src/server.rs           actix-web routes and the PetStore handlers
 src/bin/client.rs       calls the Petstore
 src/bin/server.rs       serves the Petstore on port 8080
-tests/petstore.rs       tests the serialization, and the client calling the server
+tests/                  tests the serialization, what goes on the wire, and the client calling the server
 ```
 
 ## How the integration works
@@ -87,7 +87,8 @@ Each endpoint gets its own module. Take `endpoint/get_pet_by_id.rs` as an exampl
 - `GetPetById::Api` gives the path template, `/pet/{petId}`, and the method, `GET`.
 
 `RawRequest` and `RawResponse` are plain data: the method or status code, the path segments, the query parameters and
-headers as `HashMap<String, Vec<String>>`, and the body as `Option<Vec<u8>>`. A call goes through these steps:
+headers as `HashMap<String, Vec<String>>`, and the body as `Option<Vec<u8>>`. The path segments are percent-encoded.
+A call goes through these steps:
 
 ```text
 client                                                 server
@@ -142,7 +143,7 @@ each value as a list, then as a string, then as a literal such as `42`.
 `async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>`. `Http`
 implements it with `reqwest`:
 
-1. It appends the path segments to the base URL, which percent-encodes them.
+1. It appends the path segments to the base URL. The generated code percent-encoded them already.
 2. It adds the query parameters and headers.
 3. It sends the body as `application/json`.
 4. It copies the status, headers and body into a `RawResponse`.

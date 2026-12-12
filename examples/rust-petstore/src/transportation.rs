@@ -22,11 +22,13 @@ impl Http {
 
 impl Transportation for Http {
     async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError> {
+        // The generated code percent-encodes the segments of the path already.
         let mut url = self.base_url.clone();
-        url.path_segments_mut()
-            .expect("invalid base URL")
-            .pop_if_empty()
-            .extend(&request.path);
+        url.set_path(&format!(
+            "{}/{}",
+            url.path().trim_end_matches('/'),
+            request.path.join("/")
+        ));
 
         let builder = self
             .client
