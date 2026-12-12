@@ -20,6 +20,8 @@ import community.flock.wirespec.compiler.test.CompileRpcTest
 import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
 import community.flock.wirespec.compiler.test.compile
+import community.flock.wirespec.compiler.test.parse
+import community.flock.wirespec.compiler.utils.noLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
@@ -138,6 +140,28 @@ class RustEmitterTest {
 
         val emitter = RustEmitter(emitShared = EmitShared(true))
         emitter.emitShared()?.let(RustGenerator::generate) shouldBe expected
+    }
+
+    @Test
+    fun aParameterIsWrittenByWhatItRefersToInAnotherFile() {
+        val ast = parse(
+            """
+            |endpoint GetNotes GET /notes ?{filter: Filter, tags: NoteId[]} #{`Note-Id`: NoteId?} -> {
+            |  200 -> String
+            |}
+            """.trimMargin(),
+            """
+            |type NoteId = String(/^[0-9a-f-]{36}$/g)
+            |type Filter { text: String }
+            """.trimMargin(),
+        ).shouldBeRight()
+        val endpoint = RustEmitter().emit(ast, noLogger).single { it.file.endsWith("endpoint/get_notes.rs") }.result
+
+        endpoint shouldContain "(String::from(\"filter\"), Some(write_body_param(&request.queries.filter, serialization)))"
+        endpoint shouldContain "(String::from(\"tags\"), Some(write_params(&request.queries.tags, serialization)))"
+        endpoint shouldContain "request.headers.note_id.as_ref().map(|it| write_param(it, serialization))"
+        endpoint shouldContain "present(request.queries.get(\"filter\")).as_ref().map(|it| read_body_param(it, serialization, String::from(\"filter\")))"
+        endpoint shouldContain "request.queries.get(\"tags\").as_ref().map(|it| read_params(it, serialization, String::from(\"tags\"))).transpose()?.unwrap_or(Vec::<NoteId>::new())"
     }
 
     @Test

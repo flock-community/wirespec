@@ -181,13 +181,6 @@ private fun rustSerializationCode(fixture: Fixture?): String {
         "let boxed: Box<dyn std::any::Any> = " + deserBranches.joinToString("\n        |        } else ") { it } + "\n        |        } else {\n        |            panic!(\"Unsupported body type for deserialization: {:?}\", _type)\n        |        };\n        |        Ok(*boxed.downcast::<T>().unwrap())"
     }
 
-    // Build param deserializer branches for custom types
-    val paramBranches = types.filter { (_, fields) -> fields.size == 1 }.map { (name, fields) ->
-        val fieldName = fields.first().first
-        "} else if _type == std::any::TypeId::of::<$name>() {\n        |            Box::new($name { $fieldName: values.first().cloned().unwrap_or_default() })"
-    }
-    val paramExtra = paramBranches.joinToString("\n        |        ")
-
     return """
         |struct MockSer;
         |impl BodySerializer for MockSer {
@@ -208,25 +201,10 @@ private fun rustSerializationCode(fixture: Fixture?): String {
         |    fn deserialize_path<T: std::str::FromStr>(&self, raw: &str, _type: std::any::TypeId) -> Result<T, generated::wirespec::WirespecError> where T::Err: std::fmt::Debug { Ok(raw.parse().unwrap()) }
         |}
         |impl ParamSerializer for MockSer {
-        |    fn serialize_param<T: 'static>(&self, value: &T, _type: std::any::TypeId) -> Vec<String> {
-        |        let any: &dyn std::any::Any = value;
-        |        if let Some(s) = any.downcast_ref::<String>() { vec![s.clone()] }
-        |        else if let Some(b) = any.downcast_ref::<bool>() { vec![b.to_string()] }
-        |        else { panic!("Unsupported param type for serialization: {:?}", _type) }
-        |    }
+        |    fn serialize_param<T: std::fmt::Display>(&self, value: &T, _type: std::any::TypeId) -> String { value.to_string() }
         |}
         |impl ParamDeserializer for MockSer {
-        |    fn deserialize_param<T: 'static>(&self, values: &[String], _type: std::any::TypeId) -> Result<T, generated::wirespec::WirespecError> {
-        |        let boxed: Box<dyn std::any::Any> = if _type == std::any::TypeId::of::<String>() {
-        |            Box::new(values.first().cloned().unwrap_or_default())
-        |        } else if _type == std::any::TypeId::of::<bool>() {
-        |            Box::new(values.first().map(|v| v == "true").unwrap_or(false))
-        |        $paramExtra
-        |        } else {
-        |            panic!("Unsupported param type for deserialization: {:?}", _type)
-        |        };
-        |        Ok(*boxed.downcast::<T>().unwrap())
-        |    }
+        |    fn deserialize_param<T: std::str::FromStr>(&self, value: &str, _type: std::any::TypeId) -> Result<T, generated::wirespec::WirespecError> where T::Err: std::fmt::Debug { Ok(value.parse().unwrap()) }
         |}
         |impl BodySerialization for MockSer {}
         |impl PathSerialization for MockSer {}

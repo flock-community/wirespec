@@ -36,7 +36,8 @@ import community.flock.wirespec.compiler.core.parse.ast.Union as UnionDefinition
  *   like the TypeScript emitter does. Reading takes the first member of the union that the JSON fits.
  *
  * In the shared `wirespec` module, `BodySerializer` and `BodyDeserializer` get a serde bound on the body, so one
- * implementation can hand every body to a serde data format such as `serde_json`.
+ * implementation can hand every body to a serde data format such as `serde_json`. So do the functions that write and
+ * read a parameter without a text form with them.
  *
  * The attributes are fully qualified and no import is added: the crate that holds the generated code only needs the
  * `serde` crate with its `derive` feature. Register on a Rust
@@ -115,6 +116,10 @@ public class RustSerdeExtension : IrExtension {
         val BODY_BOUNDS = mapOf(
             "fn serialize_body<T: 'static>" to "fn serialize_body<T: serde::Serialize + 'static>",
             "fn deserialize_body<T: 'static>" to "fn deserialize_body<T: serde::de::DeserializeOwned + 'static>",
+            "fn write_body_param<T: 'static>" to "fn write_body_param<T: serde::Serialize + 'static>",
+            "fn write_body_params<T: 'static>" to "fn write_body_params<T: serde::Serialize + 'static>",
+            "fn read_body_param<T: 'static>" to "fn read_body_param<T: serde::de::DeserializeOwned + 'static>",
+            "fn read_body_params<T: 'static>" to "fn read_body_params<T: serde::de::DeserializeOwned + 'static>",
         )
 
         fun rename(name: String) = RawElement("#[serde(rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\")]")

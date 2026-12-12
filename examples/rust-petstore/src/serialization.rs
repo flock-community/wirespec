@@ -1,7 +1,7 @@
 //! JSON serialization for the generated code, built on `serde_json`.
 //!
-//! The generated models have no serde derives: Wirespec hands every body and parameter to the
-//! serializer as a plain `T: 'static`. `Json` finds out which Petstore type `T` is, and converts it
+//! The generated models have no serde derives: Wirespec hands every body to the serializer as a
+//! plain `T: 'static`. `Json` finds out which Petstore type `T` is, and converts it
 //! with that type's `JsonValue` impl.
 
 use std::any::{Any, TypeId, type_name};
@@ -53,38 +53,25 @@ impl PathDeserializer for Json {
     }
 }
 
-/// Query parameters and headers are sent as strings: one per item of a list.
+/// Query parameters and headers are sent as text, one value at a time: the generated code splits and joins lists.
 impl ParamSerializer for Json {
-    fn serialize_param<T: 'static>(&self, value: &T, _: TypeId) -> Vec<String> {
-        match to_json(value) {
-            Value::Array(items) => items.iter().map(text).collect(),
-            item => vec![text(&item)],
-        }
+    fn serialize_param<T: Display>(&self, value: &T, _: TypeId) -> String {
+        value.to_string()
     }
 }
 
-/// The strings do not say what they hold, so try them as a list, a string, and a literal such as `42`.
 impl ParamDeserializer for Json {
-    fn deserialize_param<T: 'static>(
-        &self,
-        values: &[String],
-        _: TypeId,
-    ) -> Result<T, WirespecError> {
-        let first = values.first().map(String::as_str).unwrap_or_default();
-        from_json(&values.iter().cloned().map(Value::String).collect())
-            .or_else(|| from_json(&Value::from(first)))
-            .or_else(|| from_json(&serde_json::from_str(first).ok()?))
-            .ok_or_else(|| invalid::<T>(&format!("{values:?}")))
+    fn deserialize_param<T: FromStr>(&self, value: &str, _: TypeId) -> Result<T, WirespecError>
+    where
+        T::Err: Debug,
+    {
+        value.parse().map_err(|_| invalid::<T>(value))
     }
 }
 
 /// Input the contract does not allow is an error for the caller, not a panic.
 fn invalid<T>(input: &str) -> WirespecError {
     WirespecError::Deserialization(format!("{input} is not a valid {}", type_name::<T>()))
-}
-
-fn text(json: &Value) -> String {
-    json.as_str().map_or_else(|| json.to_string(), String::from)
 }
 
 /// Every type the Petstore sends or receives as a body or a parameter.
