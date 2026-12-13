@@ -26,6 +26,7 @@ import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -162,6 +163,46 @@ class RustEmitterTest {
         endpoint shouldContain "request.headers.note_id.as_ref().map(|it| write_param(it, serialization))"
         endpoint shouldContain "present(request.queries.get(\"filter\")).as_ref().map(|it| read_body_param(it, serialization, String::from(\"filter\")))"
         endpoint shouldContain "request.queries.get(\"tags\").as_ref().map(|it| read_params(it, serialization, String::from(\"tags\"))).transpose()?.unwrap_or(Vec::<NoteId>::new())"
+    }
+
+    @Test
+    fun aBytesBodyIsPassedThroughWithAContentType() {
+        val ast = parse(
+            """
+            |type FileInfo { id: String }
+            |endpoint UploadFile PUT Bytes /files/{id: String} #{`File-Name`: String} -> {
+            |  200 -> FileInfo
+            |}
+            |endpoint DownloadFile GET /files/{id: String} -> {
+            |  200 -> Bytes
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+        val files = RustEmitter().emit(ast, noLogger)
+        val upload = files.single { it.file.endsWith("endpoint/upload_file.rs") }.result
+        val download = files.single { it.file.endsWith("endpoint/download_file.rs") }.result
+
+        upload shouldContain "(String::from(\"Content-Type\"), Some(vec![String::from(\"application/octet-stream\")]))"
+        upload shouldContain "body: Some(request.body) }"
+        upload shouldContain "request.body.ok_or(WirespecError::MissingBody)?"
+        download shouldContain "headers: std::collections::HashMap::from([(String::from(\"Content-Type\"), vec![String::from(\"application/octet-stream\")])]), body: Some(r.body) }"
+        download shouldContain "Response200::new(response.body.ok_or(WirespecError::MissingBody)?)"
+        (upload + download) shouldNotContain "TypeId::of::<Vec<u8>>"
+    }
+
+    @Test
+    fun aContentTypeTheContractDeclaresIsChosenByTheCaller() {
+        val ast = parse(
+            """
+            |endpoint UploadFile PUT Bytes /files #{`Content-Type`: String} -> {
+            |  204 -> Unit
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+        val upload = RustEmitter().emit(ast, noLogger).single { it.file.endsWith("endpoint/upload_file.rs") }.result
+
+        upload shouldContain "(String::from(\"Content-Type\"), Some(write_param(&request.headers.content_type, serialization)))"
+        upload shouldNotContain "application/octet-stream"
     }
 
     @Test
