@@ -10,6 +10,7 @@ import community.flock.wirespec.compiler.core.ir.Literal
 import community.flock.wirespec.compiler.core.ir.LiteralList
 import community.flock.wirespec.compiler.core.ir.LiteralMap
 import community.flock.wirespec.compiler.core.ir.Name
+import community.flock.wirespec.compiler.core.ir.NullCheck
 import community.flock.wirespec.compiler.core.ir.NullableMap
 import community.flock.wirespec.compiler.core.ir.NullableOf
 import community.flock.wirespec.compiler.core.ir.RawExpression
@@ -34,11 +35,7 @@ internal fun File.withBytesBodies(endpoint: Endpoint): File = endpoint.responses
     .associateBy { Name.of("Response${it.status.replaceFirstChar(Char::uppercaseChar)}").pascalCase() }
     .let { responses ->
         transform {
-            case { case, transformer ->
-                case.response(responses)
-                    ?.let { response -> case.copy(body = case.body.map(writtenBytes(response.content, response.headers.fields)::transformStatement)) }
-                    ?: case.transformChildren(transformer)
-            }
+            case { case, transformer -> case.response(responses)?.let(case::withBytesWritten) ?: case.transformChildren(transformer) }
             statementAndExpression { statement, transformer ->
                 when {
                     statement is ConstructorStatement && statement.isRaw("RawRequest") -> statement.withBytesWritten(endpoint.requests.first().content, endpoint.headers.fields)
@@ -50,6 +47,8 @@ internal fun File.withBytesBodies(endpoint: Endpoint): File = endpoint.responses
     }
 
 private fun Case.response(responses: Map<String, Endpoint.Response>): Endpoint.Response? = (type as? LanguageType.Custom)?.name?.pascalCase()?.let(responses::get)
+
+private fun Case.withBytesWritten(response: Endpoint.Response): Case = writtenBytes(response.content, response.headers.fields).let { transformer -> copy(body = body.map(transformer::transformStatement)) }
 
 private fun writtenBytes(content: Endpoint.Content?, headers: List<Field>): Transformer = transformer {
     statementAndExpression { statement, transformer ->
@@ -63,16 +62,17 @@ private val bodyArgument = Name.of("body")
 
 private val headersArgument = Name.of("headers")
 
-private fun ConstructorStatement.withBytesWritten(content: Endpoint.Content?, headers: List<Field>): ConstructorStatement = ((namedArguments[bodyArgument] as? NullableOf)?.expression as? FunctionCall)
-    ?.takeIf { it.isBytes("serialize_body") }
-    ?.let { serialization ->
-        copy(
-            namedArguments = namedArguments +
-                (bodyArgument to serialization.bytes()) +
-                listOfNotNull(content?.takeIf { headers.none(Field::isContentType) }?.let { headersArgument to namedArguments.getValue(headersArgument).withContentType(it.bytesMediaType()) }),
-        )
-    }
+private fun ConstructorStatement.withBytesWritten(content: Endpoint.Content?, headers: List<Field>): ConstructorStatement = bytesSerialization()
+    ?.let { serialization -> copy(namedArguments = namedArguments + (bodyArgument to serialization.bytes()) + defaultContentType(serialization, content, headers)) }
     ?: this
+
+private fun ConstructorStatement.bytesSerialization(): FunctionCall? = ((namedArguments[bodyArgument] as? NullableOf)?.expression as? FunctionCall)?.takeIf { it.isBytes("serialize_body") }
+
+/** The `Content-Type` of a `Bytes` body, unless the contract declares the header for the caller to set. */
+private fun ConstructorStatement.defaultContentType(serialization: FunctionCall, content: Endpoint.Content?, headers: List<Field>): Map<Name, Expression> = content
+    ?.takeIf { headers.none(Field::isContentType) }
+    ?.let { mapOf(headersArgument to namedArguments.getValue(headersArgument).withContentType(serialization.contentType(it.bytesMediaType()))) }
+    .orEmpty()
 
 private fun Expression.isBytes(function: String): Boolean = this is FunctionCall && name.snakeCase() == function && arguments[Name.of("type")].isBytes()
 
@@ -80,8 +80,15 @@ private fun Expression?.isBytes(): Boolean = (this as? TypeDescriptor)?.type.let
 
 private fun FunctionCall.isOfNullable(): Boolean = (arguments[Name.of("type")] as? TypeDescriptor)?.type is LanguageType.Nullable
 
+private val FunctionCall.value: Expression get() = arguments.getValue(Name.of("value"))
+
 /** The raw body is optional, so an optional `Bytes` body is one already. */
-private fun FunctionCall.bytes(): Expression = arguments.getValue(Name.of("value")).let { value -> if (isOfNullable()) value else NullableOf(value) }
+private fun FunctionCall.bytes(): Expression = if (isOfNullable()) value else NullableOf(value)
+
+/** An optional `Bytes` body without a value has no `Content-Type`. */
+private fun FunctionCall.contentType(mediaType: String): Expression = LiteralList(listOf(Literal(mediaType, LanguageType.String)), LanguageType.String).let { header ->
+    if (isOfNullable()) NullCheck(expression = value, body = header, alternative = null) else NullableOf(header)
+}
 
 /** The body of a raw message, read as it is. An optional `Bytes` body is the raw body, which is optional. */
 private fun NullableMap.readBytes(): Statement = (expression as FieldCall).let { raw ->
@@ -95,16 +102,20 @@ private fun Field.isContentType(): Boolean = identifier.value.equals(CONTENT_TYP
 
 private const val CONTENT_TYPE = "Content-Type"
 
-/** The parser gives every body of a `.ws` contract the media type `application/json`, a `Bytes` body as well. */
-private fun Endpoint.Content.bytesMediaType(): String = type.takeUnless { it == "application/json" } ?: "application/octet-stream"
+/**
+ * The parser gives every body of a `.ws` contract the media type `application/json`, a `Bytes` body as well. An OpenAPI
+ * contract can give a media range with a wildcard, which is no `Content-Type`.
+ */
+private fun Endpoint.Content.bytesMediaType(): String = type.takeUnless { it == "application/json" || '*' in it } ?: "application/octet-stream"
 
-/** The headers are a map, or the `parameters` function of a map when the contract declares headers. */
-private fun Expression.withContentType(mediaType: String): Expression = LiteralList(listOf(Literal(mediaType, LanguageType.String)), LanguageType.String).let { value ->
-    when {
-        this is LiteralMap -> copy(values = values + (CONTENT_TYPE to value))
-        this is FunctionCall && name.snakeCase() == "parameters" -> copy(
-            arguments = arguments.mapValues { (_, entries) -> (entries as LiteralMap).let { it.copy(values = it.values + (CONTENT_TYPE to NullableOf(value))) } },
-        )
-        else -> this
-    }
+/** The headers go through the `parameters` function, which leaves out a header without a value. */
+private fun Expression.withContentType(header: Expression): Expression = when {
+    this is LiteralMap -> FunctionCall(
+        name = Name.of("parameters"),
+        arguments = mapOf(Name.of("entries") to LiteralMap(values.mapValues { NullableOf(it.value) } + (CONTENT_TYPE to header), keyType = LanguageType.String, valueType = LanguageType.Nullable(valueType))),
+    )
+    this is FunctionCall && name.snakeCase() == "parameters" -> copy(
+        arguments = arguments.mapValues { (_, entries) -> (entries as LiteralMap).let { it.copy(values = it.values + (CONTENT_TYPE to header)) } },
+    )
+    else -> this
 }
