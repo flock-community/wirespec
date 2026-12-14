@@ -3,6 +3,7 @@ package community.flock.wirespec.integration.spring.java.web;
 import community.flock.wirespec.integration.spring.shared.UtilsKt;
 import community.flock.wirespec.integration.spring.shared.WirespecJsonMapper;
 import community.flock.wirespec.java.Wirespec;
+import community.flock.wirespec.java.serde.SerializationResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -18,17 +19,15 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 public class WirespecMethodArgumentResolver implements HandlerMethodArgumentResolver {
 
-    private final Wirespec.Serialization wirespecSerialization;
+    private final SerializationResolver serializationResolver;
     private final WirespecJsonMapper jsonMapper;
     private final Map<Class<?>, Method> fromRequestCache = new ConcurrentHashMap<>();
 
-    public WirespecMethodArgumentResolver(Wirespec.Serialization wirespecSerialization, WirespecJsonMapper jsonMapper) {
-        this.wirespecSerialization = wirespecSerialization;
+    public WirespecMethodArgumentResolver(SerializationResolver serializationResolver, WirespecJsonMapper jsonMapper) {
+        this.serializationResolver = serializationResolver;
         this.jsonMapper = jsonMapper;
     }
 
@@ -52,7 +51,7 @@ public class WirespecMethodArgumentResolver implements HandlerMethodArgumentReso
                 cls -> findStaticFactory(cls, "fromRawRequest", "fromRequest"));
 
         Wirespec.RawRequest req = toRawRequest(servletRequest);
-        return (Wirespec.Request<?>) fromRequest.invoke(null, wirespecSerialization, req);
+        return (Wirespec.Request<?>) fromRequest.invoke(null, serializationResolver.readRequest(req).serialization(), req);
     }
 
     /**
@@ -98,7 +97,7 @@ public class WirespecMethodArgumentResolver implements HandlerMethodArgumentReso
                 request.getMethod(),
                 UtilsKt.extractPath(request),
                 UtilsKt.extractQueries(request),
-                getHeadersMap(request),
+                UtilsKt.extractHeaders(request),
                 java.util.Optional.of(jsonMapper.writeValueAsBytes(map))
             );
         }
@@ -107,16 +106,8 @@ public class WirespecMethodArgumentResolver implements HandlerMethodArgumentReso
             request.getMethod(),
             UtilsKt.extractPath(request),
             UtilsKt.extractQueries(request),
-            getHeadersMap(request),
+            UtilsKt.extractHeaders(request),
             java.util.Optional.of(request.getInputStream().readAllBytes())
         );
-    }
-
-    private Map<String, List<String>> getHeadersMap(HttpServletRequest request) {
-        return Collections.list(request.getHeaderNames()).stream()
-                .collect(Collectors.toMap(
-                        Function.identity(),
-                        name -> Collections.list(request.getHeaders(name))
-                ));
     }
 }

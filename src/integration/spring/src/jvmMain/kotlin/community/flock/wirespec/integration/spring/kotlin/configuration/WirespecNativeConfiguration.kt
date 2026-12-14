@@ -1,6 +1,6 @@
 package community.flock.wirespec.integration.spring.kotlin.configuration
 
-import community.flock.wirespec.integration.spring.shared.RawJsonBody
+import community.flock.wirespec.integration.spring.shared.RawBody
 import community.flock.wirespec.kotlin.Wirespec
 import org.springframework.aot.hint.MemberCategory
 import org.springframework.aot.hint.RuntimeHints
@@ -17,7 +17,7 @@ public open class WirespecNativeConfiguration {
         override fun registerHints(hints: RuntimeHints, classLoader: ClassLoader?) {
             val allMembers = MemberCategory.entries.toTypedArray()
 
-            hints.reflection().registerType<RawJsonBody>(*allMembers)
+            hints.reflection().registerType<RawBody>(*allMembers)
             hints.reflection().registerType<Wirespec.RawRequest>(*allMembers)
             hints.reflection().registerType<Wirespec.RawResponse>(*allMembers)
 

@@ -206,6 +206,43 @@ customize the mapper (for example, to register additional modules or change nami
   </TabItem>
 </Tabs>
 
+### A response per content type
+
+To stub a response in every content type you serve, pass a `ContentTypeSerializationResolver` to
+`willReturnPerContentType`. It returns a stub per serialization, each for the requests whose `Accept` header prefers
+its content type, with the response written in that type and with its `Content-Type`. A request that accepts no type
+of the resolver gets the first:
+
+<Tabs groupId="language">
+  <TabItem value="java" label="Java">
+    ```java
+    var resolver = new ContentTypeSerializationResolver(
+        new ContentSerialization("application/json", new WirespecSerialization(new ObjectMapper())),
+        new ContentSerialization("application/xml", new XmlSerialization()));
+
+    wirespec(GetTodoById.api)
+        .willReturnPerContentType(new GetTodoById.Response200(todo), resolver)
+        .forEach(server::stubFor);
+    ```
+  </TabItem>
+  <TabItem value="kotlin" label="Kotlin">
+    ```kotlin
+    val resolver = ContentTypeSerializationResolver(
+        ContentSerialization("application/json", WirespecSerialization(ObjectMapper())),
+        ContentSerialization("application/xml", XmlSerialization()),
+    )
+
+    wirespec(GetTodoById.api)
+        .willReturnPerContentType(GetTodoById.Response200(todo), resolver)
+        .forEach(server::stubFor)
+    ```
+  </TabItem>
+</Tabs>
+
+WireMock fixes the response of a stub when it is registered, so one stub cannot choose a serialization per request:
+that is why there is one per content type. They match a request with the resolver itself, so they need a
+`WireMockServer` in the same JVM as the test, not a WireMock that runs elsewhere.
+
 ---
 
 ## How it works

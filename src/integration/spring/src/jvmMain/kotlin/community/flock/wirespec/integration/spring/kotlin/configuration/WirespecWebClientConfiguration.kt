@@ -2,7 +2,7 @@ package community.flock.wirespec.integration.spring.kotlin.configuration
 
 import community.flock.wirespec.integration.spring.kotlin.client.WirespecWebClient
 import community.flock.wirespec.integration.spring.shared.WebClientConfigurationProperties
-import community.flock.wirespec.kotlin.Wirespec
+import community.flock.wirespec.kotlin.serde.SerializationResolver
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory.getLogger
 import org.springframework.beans.factory.annotation.Qualifier
@@ -21,7 +21,7 @@ import org.springframework.web.reactive.function.client.WebClient
 @EnableConfigurationProperties(WebClientConfigurationProperties::class)
 @Order(Ordered.LOWEST_PRECEDENCE)
 public open class WirespecWebClientConfiguration(
-    public val serialization: Wirespec.Serialization,
+    public val serializationResolver: SerializationResolver,
 ) {
     private val log: Logger = getLogger(javaClass)
 
@@ -46,7 +46,7 @@ public open class WirespecWebClientConfiguration(
         log.debug("Initializing WirespecWebclient for Wirespec, wrapping a Spring WebClient")
         return WirespecWebClient(
             client = webClient,
-            wirespecSerde = serialization,
+            serializationResolver = serializationResolver,
         )
     }
 }
