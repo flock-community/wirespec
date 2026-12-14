@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { wirespecSerialization } from './wirespec-serialization.mjs'
+import { contentTypeSerializationResolver, wirespecSerialization } from './wirespec-serialization.mjs'
 
 const METHODS = {
     GET: 'get',
@@ -62,13 +62,15 @@ const readBody = async (request) => {
 
 // The generated `to()` emits headers as `Record<string, string[]>`; flatten them into a
 // `Headers` (each value appended) so they form a valid HeadersInit for MSW's HttpResponse.
-const toHeaders = (rawHeaders) => {
+// A body gets the content type of the serialization that wrote it, unless the contract declares one.
+const toHeaders = (rawResponse, contentType) => {
     const headers = new Headers()
-    for (const [key, values] of Object.entries(rawHeaders ?? {})) {
+    for (const [key, values] of Object.entries(rawResponse.headers ?? {})) {
         for (const value of Array.isArray(values) ? values : [values]) {
             headers.append(key, String(value))
         }
     }
+    if (rawResponse.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', contentType)
     return headers
 }
 
@@ -80,13 +82,15 @@ const toHeaders = (rawHeaders) => {
  *
  * Options:
  *  - baseUrl: host or path prefix to prepend to the contract path (e.g. "https://api.example.com").
- *  - serialization: override the (de)serializer (defaults to wirespecSerialization).
+ *  - serialization: override the (de)serializer of every message (defaults to wirespecSerialization), as JSON.
+ *  - serializationResolver: choose the serialization of each message instead: the request by its
+ *    `Content-Type`, the response by the `Accept` of the request (see contentTypeSerializationResolver).
  */
 export function wirespec(api, resolver, options = {}) {
-    const serialization = options.serialization ?? wirespecSerialization
+    const serializationResolver = options.serializationResolver
+        ?? contentTypeSerializationResolver({ contentType: 'application/json', serialization: options.serialization ?? wirespecSerialization })
     const pattern = matcher(options.baseUrl, api.path)
     const method = METHODS[String(api.method).toUpperCase()] ?? 'all'
-    const endpoint = api.server(serialization)
 
     return http[method](pattern, async ({ request, params }) => {
         const url = new URL(request.url)
@@ -97,12 +101,13 @@ export function wirespec(api, resolver, options = {}) {
             headers: readParams(request.headers),
             body: await readBody(request),
         }
-        const typedRequest = endpoint.from(rawRequest)
+        const typedRequest = api.server(serializationResolver.readRequest(rawRequest).serialization).from(rawRequest)
         const response = await resolver(typedRequest)
-        const rawResponse = endpoint.to(response)
+        const { contentType, serialization } = serializationResolver.writeResponse(rawRequest)
+        const rawResponse = api.server(serialization).to(response)
         return new HttpResponse(rawResponse.body ?? null, {
             status: rawResponse.statusCode,
-            headers: toHeaders(rawResponse.headers),
+            headers: toHeaders(rawResponse, contentType),
         })
     })
 }

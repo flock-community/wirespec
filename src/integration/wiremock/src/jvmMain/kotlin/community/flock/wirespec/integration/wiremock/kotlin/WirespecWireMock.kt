@@ -5,9 +5,11 @@ import com.github.tomakehurst.wiremock.client.MappingBuilder
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.http.Request
+import com.github.tomakehurst.wiremock.matching.MatchResult
 import com.github.tomakehurst.wiremock.matching.UrlPattern
 import community.flock.wirespec.integration.jackson.v2.kotlin.WirespecSerialization
 import community.flock.wirespec.kotlin.Wirespec
+import community.flock.wirespec.kotlin.serde.ContentTypeSerializationResolver
 import java.net.URI
 import java.net.URLDecoder
 
@@ -29,6 +31,31 @@ public class WirespecMappingBuilder<Res : Wirespec.Response<*>> internal constru
         response: Res,
         serialization: Wirespec.Serialization = defaultSerialization,
     ): MappingBuilder = mapping.willReturn(responseBuilder(endpoint.server(serialization).to(response)))
+
+    /**
+     * A stub per serialization of [resolver], each for the requests that accept its content type, with [response]
+     * written in that type and with its `Content-Type`:
+     *
+     * ```
+     * wirespec(GetTodos.api).willReturnPerContentType(GetTodos.Response200(todos), resolver).forEach(server::stubFor)
+     * ```
+     *
+     * WireMock fixes the response of a stub when it is registered, so a stub cannot choose the serialization by the
+     * request it answers: one stub per content type can. They match a request with [resolver] itself, a matcher that
+     * only runs in the same JVM as the WireMock server.
+     */
+    public fun willReturnPerContentType(
+        response: Res,
+        resolver: ContentTypeSerializationResolver,
+    ): List<MappingBuilder> = resolver.serializations.map { contentSerialization ->
+        requestBuilder(endpoint.method, endpoint.pathTemplate)
+            .andMatching { request -> MatchResult.of(resolver.writeResponse(request.toRawRequest()) == contentSerialization) }
+            .willReturn(
+                endpoint.server(contentSerialization.serialization).to(response).let { rawResponse ->
+                    responseBuilder(rawResponse).apply { if (rawResponse.body != null) withHeader("Content-Type", contentSerialization.contentType) }
+                },
+            )
+    }
 }
 
 private val defaultSerialization: Wirespec.Serialization by lazy { WirespecSerialization(ObjectMapper()) }
