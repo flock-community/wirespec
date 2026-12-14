@@ -130,6 +130,76 @@ and converts the answer with `fromRawResponse`:
 ```scala wirespec file=todo/Client.scala
 ```
 
+## Serialization per content type
+
+The conversion functions read and write every message with the serialization they are given, and leave the
+`Content-Type` and `Accept` headers alone: the content type is not part of the contract. To serve more content types,
+such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
+it. No library resolver exists for Scala: a resolver of your own makes that choice, with a
+function for each side of a call. This one resolves by the headers. It matches a `Content-Type` without its parameters,
+and takes the first type of the `Accept` header that it serves. The first serialization is the default: a client writes
+with it, and it reads and writes every message whose headers name no type of the others.
+
+```scala
+final case class ContentSerialization(contentType: String, serialization: Wirespec.Serialization)
+
+final class ContentTypeSerializationResolver(default: ContentSerialization, others: ContentSerialization*) {
+  private val serializations = default +: others
+
+  /** The serialization a client writes its requests with. */
+  def writeRequest: ContentSerialization = default
+
+  def readRequest(request: Wirespec.RawRequest): ContentSerialization = byContentType(request.headers)
+
+  def writeResponse(request: Wirespec.RawRequest): ContentSerialization =
+    values(request.headers, "Accept")
+      .flatMap(_.split(","))
+      .map(mediaType)
+      .flatMap(accepted => serializations.find(it => mediaType(it.contentType) == accepted))
+      .headOption
+      .getOrElse(default)
+
+  def readResponse(response: Wirespec.RawResponse): ContentSerialization = byContentType(response.headers)
+
+  private def byContentType(headers: Map[String, List[String]]): ContentSerialization =
+    values(headers, "Content-Type").headOption
+      .map(mediaType)
+      .flatMap(wanted => serializations.find(it => mediaType(it.contentType) == wanted))
+      .getOrElse(default)
+
+  private def values(headers: Map[String, List[String]], name: String): List[String] =
+    headers.toList.collect { case (key, values) if key.equalsIgnoreCase(name) => values }.flatten
+
+  private def mediaType(value: String): String = value.split(";").head.trim.toLowerCase
+}
+
+val resolver = ContentTypeSerializationResolver(
+  ContentSerialization("application/json", jsonSerialization),
+  ContentSerialization("application/xml", xmlSerialization),
+)
+
+// A server
+def serve(handle: UpdateTodo.Request => UpdateTodo.Response[?], rawRequest: Wirespec.RawRequest): Wirespec.RawResponse = {
+  val request = UpdateTodo.fromRawRequest(resolver.readRequest(rawRequest).serialization, rawRequest)
+  val write = resolver.writeResponse(rawRequest)
+  val rawResponse = UpdateTodo.toRawResponse(write.serialization, handle(request))
+  rawResponse.copy(headers = rawResponse.headers + ("Content-Type" -> List(write.contentType)))
+}
+
+// A client
+def call(transportation: Wirespec.Transportation, request: UpdateTodo.Request): UpdateTodo.Response[?] = {
+  val write = resolver.writeRequest
+  val rawRequest = UpdateTodo.toRawRequest(write.serialization, request)
+  val rawResponse = transportation.transport(
+    rawRequest.copy(headers = rawRequest.headers + ("Content-Type" -> List(write.contentType)))
+  )
+  UpdateTodo.fromRawResponse(resolver.readResponse(rawResponse).serialization, rawResponse)
+}
+```
+
+`jsonSerialization` and `xmlSerialization` stand for `Wirespec.Serialization`s of your own. To choose by something else, such as a query parameter, write a resolver of your own: each function gets the raw
+message, with its headers and its body.
+
 ## Generator
 
 For every type, refined type, enum and union, a generator builds an instance with values from a `Wirespec.Generator`.
