@@ -386,14 +386,14 @@ internal data class Body(val contentType: String, val reference: Reference)
 internal fun Endpoint.requestBodies(): List<Body> = annotations.contentTypes().let { types ->
     requests.mapNotNull { it.content }.let { contents ->
         contents.singleOrNull()
-            ?.let { content -> types.map { Body(it, content.reference) } }
-            ?: types.zip(contents) { type, content -> Body(type, content.reference) }
+            ?.let { content -> types.map { Body(it, content) } }
+            ?: types.zip(contents, ::Body)
     }
 }
 
 /** The body of the response, once per content type that `@OpenAPIContentType` on the response names. */
 internal fun Endpoint.Response.bodies(): List<Body> = content
-    ?.let { content -> annotations.contentTypes().map { Body(it, content.reference) } }
+    ?.let { content -> annotations.contentTypes().map { Body(it, content) } }
     .orEmpty()
 
 /** The content types that `@OpenAPIContentType` names: without the annotation a body is JSON. */

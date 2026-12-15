@@ -26,20 +26,16 @@ object Ast {
             headers = Shape(emptyList()),
             requests = listOf(
                 Endpoint.Request(
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(value = "TestWithDashGETRequestBody", isNullable = false),
-                    ),
+                    content = Reference.Custom(value = "TestWithDashGETRequestBody", isNullable = false),
                 ),
             ),
             responses = listOf(
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Primitive(
-                            type = Reference.Primitive.Type.String(null),
-                            isNullable = false,
-                        ),
+                    content = Reference.Primitive(
+                        type = Reference.Primitive.Type.String(null),
+                        isNullable = false,
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),
@@ -105,11 +101,9 @@ object Ast {
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(
-                            value = "Test200ResponseBody",
-                            isNullable = false,
-                        ),
+                    content = Reference.Custom(
+                        value = "Test200ResponseBody",
+                        isNullable = false,
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),
@@ -183,14 +177,12 @@ object Ast {
             headers = Shape(emptyList()),
             requests = listOf(
                 Endpoint.Request(
-                    content = Endpoint.Content(
-                        reference = Reference.Dict(
-                            reference = Reference.Custom(
-                                value = "Message",
-                                isNullable = false,
-                            ),
+                    content = Reference.Dict(
+                        reference = Reference.Custom(
+                            value = "Message",
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                 ),
             ),
@@ -198,41 +190,35 @@ object Ast {
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Dict(
-                            reference = Reference.Custom(
-                                value = "Message",
-                                isNullable = false,
-                            ),
+                    content = Reference.Dict(
+                        reference = Reference.Custom(
+                            value = "Message",
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                     "Ok".toDescriptionAnnotationList(),
                 ),
                 Endpoint.Response(
                     status = "404",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Dict(
-                            reference = Reference.Custom(
-                                value = "AdditionalProperties404ResponseBody",
-                                isNullable = false,
-                            ),
+                    content = Reference.Dict(
+                        reference = Reference.Custom(
+                            value = "AdditionalProperties404ResponseBody",
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                     "Not found".toDescriptionAnnotationList(),
                 ),
                 Endpoint.Response(
                     status = "500",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Dict(
-                            reference = Reference.Any(
-                                isNullable = false,
-                            ),
+                    content = Reference.Dict(
+                        reference = Reference.Any(
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                     "Error".toDescriptionAnnotationList(),
                 ),
@@ -337,17 +323,15 @@ object Ast {
             headers = Shape(emptyList()),
             requests = listOf(
                 Endpoint.Request(
-                    content = Endpoint.Content(
+                    content = Reference.Iterable(
                         reference = Reference.Iterable(
-                            reference = Reference.Iterable(
-                                reference = Reference.Custom(
-                                    value = "MessageArray",
-                                    isNullable = false,
-                                ),
+                            reference = Reference.Custom(
+                                value = "MessageArray",
                                 isNullable = false,
                             ),
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                 ),
             ),
@@ -355,48 +339,42 @@ object Ast {
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Iterable(
-                            reference = Reference.Custom(
-                                value = "ArrayGET200ResponseBody",
-                                isNullable = false,
-                            ),
+                    content = Reference.Iterable(
+                        reference = Reference.Custom(
+                            value = "ArrayGET200ResponseBody",
                             isNullable = false,
-
                         ),
+                        isNullable = false,
+
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),
                 Endpoint.Response(
                     status = "201",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
+                    content = Reference.Iterable(
                         reference = Reference.Iterable(
-                            reference = Reference.Iterable(
-                                reference = Reference.Custom(
-                                    value = "MessageArray",
-                                    isNullable = false,
-
-                                ),
+                            reference = Reference.Custom(
+                                value = "MessageArray",
                                 isNullable = false,
+
                             ),
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                     annotations = "Created".toDescriptionAnnotationList(),
                 ),
                 Endpoint.Response(
                     status = "202",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Iterable(
-                            reference = Reference.Primitive(
-                                type = Reference.Primitive.Type.String(null),
-                                isNullable = false,
-                            ),
+                    content = Reference.Iterable(
+                        reference = Reference.Primitive(
+                            type = Reference.Primitive.Type.String(null),
                             isNullable = false,
-
                         ),
+                        isNullable = false,
+
                     ),
                     annotations = "Created".toDescriptionAnnotationList(),
                 ),
@@ -474,11 +452,9 @@ object Ast {
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(
-                            value = "AllofGET200ResponseBody",
-                            isNullable = false,
-                        ),
+                    content = Reference.Custom(
+                        value = "AllofGET200ResponseBody",
+                        isNullable = false,
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),
@@ -619,11 +595,9 @@ object Ast {
                     annotations = "Ok".toDescriptionAnnotationList(),
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(
-                            value = "OneofGET200ResponseBody",
-                            isNullable = false,
-                        ),
+                    content = Reference.Custom(
+                        value = "OneofGET200ResponseBody",
+                        isNullable = false,
                     ),
                 ),
             ),
@@ -766,22 +740,18 @@ object Ast {
                 Endpoint.Response(
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(
-                            value = "Message",
-                            isNullable = false,
-                        ),
+                    content = Reference.Custom(
+                        value = "Message",
+                        isNullable = false,
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),
                 Endpoint.Response(
                     status = "201",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Custom(
-                            value = "EnumGET201ResponseBody",
-                            isNullable = false,
-                        ),
+                    content = Reference.Custom(
+                        value = "EnumGET201ResponseBody",
+                        isNullable = false,
                     ),
                     annotations = "Ok".toDescriptionAnnotationList(),
                 ),

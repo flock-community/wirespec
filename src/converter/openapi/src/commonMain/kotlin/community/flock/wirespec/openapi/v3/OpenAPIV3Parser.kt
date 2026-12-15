@@ -164,12 +164,11 @@ private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                     ?.let { requestBody ->
                         val isNullable = false
                         requestBody.content?.map { (mediaType, mediaObject) ->
-                            val reference = when (val schema = mediaObject.schema) {
+                            mediaType.value to when (val schema = mediaObject.schema) {
                                 is OpenAPIReference -> toReference(schema, isNullable)
                                 is Schema -> toReference(schema, isNullable, className(name, "RequestBody"))
                                 null -> null
                             }
-                            mediaType.value to reference?.let(Endpoint::Content)
                         }
                     }
                 val requests = requestBodies?.map { (_, content) -> Endpoint.Request(content) } ?: listOf(Endpoint.Request(null))
@@ -202,18 +201,16 @@ private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                                     headers = response.headers?.map { entry ->
                                         toField(resolve(entry.value), entry.key, className(name, "ResponseHeader"))
                                     }.orEmpty().let(::Shape),
-                                    content = Endpoint.Content(
-                                        reference = when (val schema = media.schema) {
-                                            is OpenAPIReference -> toReference(schema, isNullable)
-                                            is Schema -> toReference(
-                                                schema,
-                                                isNullable,
-                                                className(name, status.value, "ResponseBody"),
-                                            )
+                                    content = when (val schema = media.schema) {
+                                        is OpenAPIReference -> toReference(schema, isNullable)
+                                        is Schema -> toReference(
+                                            schema,
+                                            isNullable,
+                                            className(name, status.value, "ResponseBody"),
+                                        )
 
-                                            null -> Reference.Any(isNullable)
-                                        },
-                                    ),
+                                        null -> Reference.Any(isNullable)
+                                    },
                                 )
                             }
                         }

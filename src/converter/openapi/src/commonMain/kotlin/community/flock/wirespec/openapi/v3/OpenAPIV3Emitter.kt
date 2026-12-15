@@ -274,7 +274,7 @@ public object OpenAPIV3Emitter : SpecInfoEmitter {
             ?.let { content ->
                 OpenAPIV30RequestBody(
                     content = content,
-                    required = !requests.any { it.content?.reference?.isNullable == true },
+                    required = !requests.any { it.content?.isNullable == true },
                 )
             },
         responses = responses

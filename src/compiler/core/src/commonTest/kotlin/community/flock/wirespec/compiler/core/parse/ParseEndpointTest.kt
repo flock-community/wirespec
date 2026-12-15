@@ -20,7 +20,6 @@ import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -201,10 +200,8 @@ class ParseEndpointTest {
                 identifier.value shouldBe "PostTodo"
                 method shouldBe POST
                 requests.shouldNotBeEmpty().shouldHaveSize(1).first().run {
-                    content.shouldNotBeNull().run {
-                        reference.shouldBeInstanceOf<Reference.Custom>().run {
-                            value shouldBe "Todo"
-                        }
+                    content.shouldBeInstanceOf<Reference.Custom>().run {
+                        value shouldBe "Todo"
                     }
                 }
             }
@@ -346,7 +343,7 @@ class ParseEndpointTest {
             .first()
             .shouldBeInstanceOf<Endpoint>().run {
                 responses.shouldNotBeEmpty()
-                responses.first().content?.reference?.let { it is Reference.Dict }?.shouldBeTrue()
+                responses.first().content?.let { it is Reference.Dict }?.shouldBeTrue()
                 queries.fields.first().reference.let { it is Reference.Dict }.shouldBeTrue()
                 headers.fields.first().reference.let { it is Reference.Dict }.shouldBeTrue()
             }

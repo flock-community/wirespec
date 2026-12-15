@@ -65,9 +65,8 @@ public data class Endpoint(
         ) : Segment
     }
 
-    public data class Request(val content: Content?)
-    public data class Response(val status: String, val headers: Shape, val content: Content?, val annotations: List<Annotation>)
-    public data class Content(val reference: Reference)
+    public data class Request(val content: Reference?)
+    public data class Response(val status: String, val headers: Shape, val content: Reference?, val annotations: List<Annotation>)
 }
 
 public data class Channel(

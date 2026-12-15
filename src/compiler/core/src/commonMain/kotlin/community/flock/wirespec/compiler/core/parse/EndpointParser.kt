@@ -44,14 +44,16 @@ internal object EndpointParser {
         }.also { eatToken().bind() }
 
         val requests = listOf(
-            with(TypeParser) {
-                when (token.type) {
-                    is LeftCurly -> parseDict().bind()
-                    is WirespecType -> parseType().bind()
-                    else -> null
-                }
-            },
-        ).map { Endpoint.Request(content = it?.let(Endpoint::Content)) }
+            Endpoint.Request(
+                content = with(TypeParser) {
+                    when (token.type) {
+                        is LeftCurly -> parseDict().bind()
+                        is WirespecType -> parseType().bind()
+                        else -> null
+                    }
+                },
+            ),
+        )
 
         val segments = mutableListOf<Endpoint.Segment>().apply {
             while (token.type !is QuestionMark && token.type !is Hash && token.type !is Arrow) {
@@ -160,14 +162,12 @@ internal object EndpointParser {
             }
         }
 
-        val content = reference.takeUnless { it is Reference.Unit }?.let(Endpoint::Content)
-
         val headers = parseHeaders().bind()
 
         Endpoint.Response(
             status = statusCode,
             headers = headers,
-            content = content,
+            content = reference.takeUnless { it is Reference.Unit },
             annotations = annotations,
         )
     }

@@ -448,14 +448,12 @@ class OpenAPIV3ParserTest {
                     annotations = "successful operation".toDescriptionAnnotationList(),
                     status = "200",
                     headers = Shape(emptyList()),
-                    content = Endpoint.Content(
-                        reference = Reference.Dict(
-                            reference = Primitive(
-                                type = Primitive.Type.Integer(Primitive.Type.Precision.P32, null),
-                                isNullable = false,
-                            ),
+                    content = Reference.Dict(
+                        reference = Primitive(
+                            type = Primitive.Type.Integer(Primitive.Type.Precision.P32, null),
                             isNullable = false,
                         ),
+                        isNullable = false,
                     ),
                 ),
             ),
@@ -495,14 +493,12 @@ class OpenAPIV3ParserTest {
                         annotations = "Ok".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            Reference.Iterable(
-                                reference = Custom(
-                                    value = "Ingredient",
-                                    isNullable = false,
-                                ),
+                        content = Reference.Iterable(
+                            reference = Custom(
+                                value = "Ingredient",
                                 isNullable = false,
                             ),
+                            isNullable = false,
                         ),
                     ),
                     Endpoint.Response(
@@ -586,26 +582,22 @@ class OpenAPIV3ParserTest {
                         annotations = "OK".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Reference.Iterable(
-                                reference = Custom(
-                                    value = "Todo",
-                                    isNullable = false,
-                                ),
-
+                        content = Reference.Iterable(
+                            reference = Custom(
+                                value = "Todo",
                                 isNullable = false,
                             ),
+
+                            isNullable = false,
                         ),
                     ),
                     Endpoint.Response(
                         annotations = "Error".toDescriptionAnnotationList(),
                         status = "500",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "Error",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "Error",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -630,19 +622,15 @@ class OpenAPIV3ParserTest {
                 ),
                 requests = listOf(
                     Endpoint.Request(
-                        Endpoint.Content(
-                            reference = Custom(
-                                value = "Todo_input",
-                                isNullable = false,
-                            ),
+                        Custom(
+                            value = "Todo_input",
+                            isNullable = false,
                         ),
                     ),
                     Endpoint.Request(
-                        Endpoint.Content(
-                            reference = Custom(
-                                value = "Todo",
-                                isNullable = false,
-                            ),
+                        Custom(
+                            value = "Todo",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -657,11 +645,9 @@ class OpenAPIV3ParserTest {
                         annotations = "Error".toDescriptionAnnotationList(),
                         status = "500",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "Error",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "Error",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -688,22 +674,18 @@ class OpenAPIV3ParserTest {
                         annotations = "OK".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "Todo",
-                                isNullable = true,
-                            ),
+                        content = Custom(
+                            value = "Todo",
+                            isNullable = true,
                         ),
                     ),
                     Endpoint.Response(
                         annotations = "Error".toDescriptionAnnotationList(),
                         status = "500",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "Error",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "Error",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -952,22 +934,18 @@ class OpenAPIV3ParserTest {
                         annotations = "An Address".toDescriptionAnnotationList(),
                         status = "201",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "Address",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "Address",
+                            isNullable = false,
                         ),
                     ),
                     Endpoint.Response(
                         annotations = "An Address".toDescriptionAnnotationList(),
                         status = "202",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "ResponserefGET202ResponseBody",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "ResponserefGET202ResponseBody",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -1082,11 +1060,9 @@ class OpenAPIV3ParserTest {
                         annotations = "Success".toDescriptionAnnotationList(),
                         status = "201",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "ResponserefGET201ResponseBody",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "ResponserefGET201ResponseBody",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -1150,11 +1126,9 @@ class OpenAPIV3ParserTest {
                         annotations = "Proposals".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(
-                                value = "RefarrayGET200ResponseBody",
-                                isNullable = false,
-                            ),
+                        content = Custom(
+                            value = "RefarrayGET200ResponseBody",
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -1269,13 +1243,11 @@ class OpenAPIV3ParserTest {
                         annotations = "Proposals".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Primitive(
-                                type = Primitive.Type.String(
-                                    constraint = Primitive.Type.Constraint.RegExp("/^\\d+\$/"),
-                                ),
-                                isNullable = false,
+                        content = Primitive(
+                            type = Primitive.Type.String(
+                                constraint = Primitive.Type.Constraint.RegExp("/^\\d+\$/"),
                             ),
+                            isNullable = false,
                         ),
                     ),
                 ),
@@ -1383,9 +1355,7 @@ class OpenAPIV3ParserTest {
                         annotations = "Created contact".toDescriptionAnnotationList(),
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            reference = Custom(value = "OneofGET200ResponseBody", isNullable = false),
-                        ),
+                        content = Custom(value = "OneofGET200ResponseBody", isNullable = false),
                     ),
                 ),
             ),

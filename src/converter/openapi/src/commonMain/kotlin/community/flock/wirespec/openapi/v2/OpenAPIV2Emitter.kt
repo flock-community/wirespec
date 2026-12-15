@@ -309,8 +309,8 @@ public object OpenAPIV2Emitter : SpecInfoEmitter {
                 OpenAPIV20Parameter(
                     `in` = OpenAPIV20ParameterLocation.BODY,
                     name = "RequestBody",
-                    schema = it.reference.toSchemaOrReference(),
-                    required = !it.reference.isNullable,
+                    schema = it.toSchemaOrReference(),
+                    required = !it.isNullable,
                 )
             } + queries.fields.map { it.emitParameter(OpenAPIV20ParameterLocation.QUERY) } + headers.fields.map {
             it.emitParameter(
@@ -331,18 +331,15 @@ public object OpenAPIV2Emitter : SpecInfoEmitter {
                             items = (it.reference as? Reference.Iterable)?.reference?.toSchemaOrReference(),
                         )
                     },
-                    schema = response.content
-                        ?.takeIf { content -> content.reference !is Reference.Unit }
-                        ?.let { content ->
-                            when (val ref = content.reference) {
-                                is Reference.Iterable -> OpenAPIV20Schema(
-                                    type = OpenAPIV20Type.ARRAY,
-                                    items = ref.reference.toSchemaOrReference(),
-                                )
+                    schema = when (val content = response.content) {
+                        null, is Reference.Unit -> null
+                        is Reference.Iterable -> OpenAPIV20Schema(
+                            type = OpenAPIV20Type.ARRAY,
+                            items = content.reference.toSchemaOrReference(),
+                        )
 
-                                else -> ref.toSchemaOrReference()
-                            }
-                        },
+                        else -> content.toSchemaOrReference()
+                    },
                 )
             },
     )

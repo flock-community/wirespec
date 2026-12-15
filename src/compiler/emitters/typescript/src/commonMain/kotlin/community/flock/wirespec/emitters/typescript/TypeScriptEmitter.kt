@@ -407,7 +407,7 @@ public open class TypeScriptEmitter : IrEmitter {
             add(EndpointParam(sanitizeParamName(it.identifier), emitTypeScriptReference(it.reference.copy(isNullable = false)), it.reference.isNullable))
         }
         endpoint.requests.first().content?.let {
-            add(EndpointParam("body", emitTypeScriptReference(it.reference.copy(isNullable = false)), it.reference.isNullable))
+            add(EndpointParam("body", emitTypeScriptReference(it.copy(isNullable = false)), it.isNullable))
         }
     }
 

@@ -107,18 +107,16 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                     .map { requestBody ->
                         val isNullable = false
                         Endpoint.Request(
-                            Endpoint.Content(
-                                reference = when (val schema = requestBody.schema) {
-                                    is OpenAPIReference -> toReference(schema, isNullable)
-                                    is Schema -> toReference(
-                                        schema,
-                                        className(name, "RequestBody"),
-                                        isNullable,
-                                    )
+                            when (val schema = requestBody.schema) {
+                                is OpenAPIReference -> toReference(schema, isNullable)
+                                is Schema -> toReference(
+                                    schema,
+                                    className(name, "RequestBody"),
+                                    isNullable,
+                                )
 
-                                    null -> TODO("Not yet implemented")
-                                },
-                            ),
+                                null -> TODO("Not yet implemented")
+                            },
                         )
                     }
                     .ifEmpty { listOf(Endpoint.Request(null)) }
@@ -133,16 +131,14 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                             .ifEmpty { listOf(APPLICATION_JSON) }
                             .map { type ->
                                 type to (res as? OpenAPIV20Response)?.schema?.let { schema ->
-                                    Endpoint.Content(
-                                        reference = when (schema) {
-                                            is OpenAPIReference -> toReference(schema, false)
-                                            is Schema -> toReference(
-                                                schema,
-                                                className(name, status.value, "ResponseBody"),
-                                                false,
-                                            )
-                                        },
-                                    )
+                                    when (schema) {
+                                        is OpenAPIReference -> toReference(schema, false)
+                                        is Schema -> toReference(
+                                            schema,
+                                            className(name, status.value, "ResponseBody"),
+                                            false,
+                                        )
+                                    }
                                 }
                             }
                             .map { (type, content) ->

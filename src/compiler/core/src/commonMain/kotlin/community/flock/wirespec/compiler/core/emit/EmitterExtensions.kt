@@ -17,8 +17,8 @@ public fun Definition.importReferences(): List<Reference.Custom> = when (this) {
         path.filterIsInstance<Endpoint.Segment.Param>().map { it.reference },
         headers.fields.map { it.reference },
         queries.fields.map { it.reference },
-        requests.map { it.content?.reference },
-        responses.flatMap { listOf(it.content?.reference) + it.headers.fields.map { header -> header.reference } },
+        requests.map { it.content },
+        responses.flatMap { listOf(it.content) + it.headers.fields.map { header -> header.reference } },
     ).flatten().mapNotNull { it?.flatten() }.filterIsInstance<Reference.Custom>().distinct().toList()
 
     is Type ->
