@@ -135,6 +135,51 @@ class OpenAPIContentTypeTest {
     }
 
     @Test
+    fun openAPIV3RequestBodiesKeepTheirSchemaPerContentType() {
+        val openAPI =
+            // language=json
+            """
+            {
+              "openapi": "3.0.0",
+              "info": { "title": "Pets", "version": "1.0.0" },
+              "paths": {
+                "/pets": {
+                  "post": {
+                    "operationId": "CreatePet",
+                    "requestBody": {
+                      "content": {
+                        "application/json": { "schema": { "${'$'}ref": "#/components/schemas/Pet" } },
+                        "application/x-www-form-urlencoded": { "schema": { "${'$'}ref": "#/components/schemas/PetForm" } }
+                      }
+                    },
+                    "responses": { "204": { "description": "Created" } }
+                  }
+                }
+              },
+              "components": {
+                "schemas": {
+                  "Pet": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+                  "PetForm": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }
+                }
+              }
+            }
+            """.trimIndent()
+
+        val operation = OpenAPIV3Emitter
+            .emit(OpenAPIV3Parser.parse(ModuleContent(FileUri("api.json"), openAPI), true), noLogger)
+            .single().result.let(Json::parseToJsonElement)
+            .at("paths", "/pets", "post").let(Json::parseToJsonElement)
+
+        operation.at("requestBody", "content") shouldEqualJson
+            """
+            {
+              "application/json": { "schema": { "${'$'}ref": "#/components/schemas/Pet" } },
+              "application/x-www-form-urlencoded": { "schema": { "${'$'}ref": "#/components/schemas/PetForm" } }
+            }
+            """.trimIndent()
+    }
+
+    @Test
     fun withoutAnAnnotationABodyIsJson() {
         val source =
             // language=ws

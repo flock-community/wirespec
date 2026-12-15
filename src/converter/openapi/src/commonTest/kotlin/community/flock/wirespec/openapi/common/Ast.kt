@@ -27,7 +27,6 @@ object Ast {
             requests = listOf(
                 Endpoint.Request(
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(value = "TestWithDashGETRequestBody", isNullable = false),
                     ),
                 ),
@@ -37,7 +36,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Primitive(
                             type = Reference.Primitive.Type.String(null),
                             isNullable = false,
@@ -108,7 +106,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(
                             value = "Test200ResponseBody",
                             isNullable = false,
@@ -187,7 +184,6 @@ object Ast {
             requests = listOf(
                 Endpoint.Request(
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Dict(
                             reference = Reference.Custom(
                                 value = "Message",
@@ -203,7 +199,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Dict(
                             reference = Reference.Custom(
                                 value = "Message",
@@ -218,7 +213,6 @@ object Ast {
                     status = "404",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Dict(
                             reference = Reference.Custom(
                                 value = "AdditionalProperties404ResponseBody",
@@ -233,7 +227,6 @@ object Ast {
                     status = "500",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Dict(
                             reference = Reference.Any(
                                 isNullable = false,
@@ -345,7 +338,6 @@ object Ast {
             requests = listOf(
                 Endpoint.Request(
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Iterable(
                             reference = Reference.Iterable(
                                 reference = Reference.Custom(
@@ -364,7 +356,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Iterable(
                             reference = Reference.Custom(
                                 value = "ArrayGET200ResponseBody",
@@ -380,7 +371,6 @@ object Ast {
                     status = "201",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Iterable(
                             reference = Reference.Iterable(
                                 reference = Reference.Custom(
@@ -399,7 +389,6 @@ object Ast {
                     status = "202",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Iterable(
                             reference = Reference.Primitive(
                                 type = Reference.Primitive.Type.String(null),
@@ -486,7 +475,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(
                             value = "AllofGET200ResponseBody",
                             isNullable = false,
@@ -632,7 +620,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(
                             value = "OneofGET200ResponseBody",
                             isNullable = false,
@@ -780,7 +767,6 @@ object Ast {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(
                             value = "Message",
                             isNullable = false,
@@ -792,7 +778,6 @@ object Ast {
                     status = "201",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Custom(
                             value = "EnumGET201ResponseBody",
                             isNullable = false,

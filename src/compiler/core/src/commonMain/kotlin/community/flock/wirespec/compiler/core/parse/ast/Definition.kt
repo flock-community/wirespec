@@ -67,7 +67,7 @@ public data class Endpoint(
 
     public data class Request(val content: Content?)
     public data class Response(val status: String, val headers: Shape, val content: Content?, val annotations: List<Annotation>)
-    public data class Content(val type: String, val reference: Reference)
+    public data class Content(val reference: Reference)
 }
 
 public data class Channel(

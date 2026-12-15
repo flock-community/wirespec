@@ -182,7 +182,6 @@ private fun WsResponse.consume() = Endpoint.Response(
 )
 
 private fun WsContent.consume() = Endpoint.Content(
-    type = type,
     reference = reference.consume(),
 )
 
@@ -392,7 +391,7 @@ private fun Endpoint.Method.produce() = when (this) {
     Endpoint.Method.TRACE -> WsMethod.TRACE
 }
 
-private fun Endpoint.Content.produce() = WsContent(type, reference.produce())
+private fun Endpoint.Content.produce() = WsContent(reference.produce())
 
 private fun Endpoint.Request.produce() = WsRequest(content?.produce())
 
@@ -604,7 +603,7 @@ public class WsResponse(
 )
 
 @JsExport
-public class WsContent(public val type: String, public val reference: WsReference, public val isNullable: Boolean = false)
+public class WsContent(public val reference: WsReference, public val isNullable: Boolean = false)
 
 @JsExport
 public class WsAnnotation(public val name: String, public val parameters: Array<WsAnnotationParameter>)

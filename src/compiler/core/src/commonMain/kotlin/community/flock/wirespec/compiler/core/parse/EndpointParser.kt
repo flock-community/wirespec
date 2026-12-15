@@ -51,16 +51,7 @@ internal object EndpointParser {
                     else -> null
                 }
             },
-        ).map {
-            Endpoint.Request(
-                content = it?.let {
-                    Endpoint.Content(
-                        type = "application/json",
-                        reference = it,
-                    )
-                },
-            )
-        }
+        ).map { Endpoint.Request(content = it?.let(Endpoint::Content)) }
 
         val segments = mutableListOf<Endpoint.Segment>().apply {
             while (token.type !is QuestionMark && token.type !is Hash && token.type !is Arrow) {
@@ -169,15 +160,7 @@ internal object EndpointParser {
             }
         }
 
-        val content =
-            if (reference is Reference.Unit) {
-                null
-            } else {
-                Endpoint.Content(
-                    type = "application/json",
-                    reference = reference,
-                )
-            }
+        val content = reference.takeUnless { it is Reference.Unit }?.let(Endpoint::Content)
 
         val headers = parseHeaders().bind()
 

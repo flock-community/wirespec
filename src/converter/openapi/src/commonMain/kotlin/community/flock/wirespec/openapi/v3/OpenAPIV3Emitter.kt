@@ -53,19 +53,20 @@ import community.flock.wirespec.compiler.core.parse.ast.Type
 import community.flock.wirespec.compiler.core.parse.ast.Union
 import community.flock.wirespec.compiler.core.parse.ast.fields
 import community.flock.wirespec.compiler.utils.Logger
+import community.flock.wirespec.openapi.common.Body
 import community.flock.wirespec.openapi.common.LinkInfo
 import community.flock.wirespec.openapi.common.OAuthFlowInfo
 import community.flock.wirespec.openapi.common.SecuritySchemeInfo
 import community.flock.wirespec.openapi.common.ServerInfo
 import community.flock.wirespec.openapi.common.SpecMetadata
-import community.flock.wirespec.openapi.common.contents
+import community.flock.wirespec.openapi.common.bodies
 import community.flock.wirespec.openapi.common.emitFormat
 import community.flock.wirespec.openapi.common.emitPattern
 import community.flock.wirespec.openapi.common.findDescription
 import community.flock.wirespec.openapi.common.findLinks
 import community.flock.wirespec.openapi.common.json
 import community.flock.wirespec.openapi.common.openAPIProblems
-import community.flock.wirespec.openapi.common.requestContents
+import community.flock.wirespec.openapi.common.requestBodies
 import community.flock.wirespec.openapi.common.securityRequirements
 import community.flock.wirespec.openapi.common.servers
 import community.flock.wirespec.openapi.common.tags
@@ -267,7 +268,7 @@ public object OpenAPIV3Emitter : SpecInfoEmitter {
                 OpenAPIV30ParameterLocation.HEADER,
             )
         },
-        requestBody = requestContents()
+        requestBody = requestBodies()
             .associate { it.emit() }
             .takeIf { it.isNotEmpty() }
             ?.let { content ->
@@ -284,7 +285,7 @@ public object OpenAPIV3Emitter : SpecInfoEmitter {
                     description = res.first().annotations.findDescription()
                         ?: "${identifier.value} $statusCode response",
                     content = res
-                        .flatMap { it.contents() }
+                        .flatMap { it.bodies() }
                         .associate { it.emit() }
                         .ifEmpty { null },
                     links = res.flatMap { it.annotations.findLinks() }.toOpenAPIV30Links(),
@@ -384,7 +385,7 @@ public object OpenAPIV3Emitter : SpecInfoEmitter {
         is Reference.Primitive.Type.Bytes -> OpenAPIV30Type.STRING
     }
 
-    private fun Endpoint.Content.emit(): Pair<MediaType, OpenAPIV30MediaType> = MediaType(type) to OpenAPIV30MediaType(
+    private fun Body.emit(): Pair<MediaType, OpenAPIV30MediaType> = MediaType(contentType) to OpenAPIV30MediaType(
         schema = reference.emitSchema(),
     )
 

@@ -449,7 +449,6 @@ class OpenAPIV3ParserTest {
                     status = "200",
                     headers = Shape(emptyList()),
                     content = Endpoint.Content(
-                        type = "application/json",
                         reference = Reference.Dict(
                             reference = Primitive(
                                 type = Primitive.Type.Integer(Primitive.Type.Precision.P32, null),
@@ -497,7 +496,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            "application/json",
                             Reference.Iterable(
                                 reference = Custom(
                                     value = "Ingredient",
@@ -589,7 +587,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Reference.Iterable(
                                 reference = Custom(
                                     value = "Todo",
@@ -605,7 +602,6 @@ class OpenAPIV3ParserTest {
                         status = "500",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Error",
                                 isNullable = false,
@@ -635,7 +631,6 @@ class OpenAPIV3ParserTest {
                 requests = listOf(
                     Endpoint.Request(
                         Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Todo_input",
                                 isNullable = false,
@@ -644,7 +639,6 @@ class OpenAPIV3ParserTest {
                     ),
                     Endpoint.Request(
                         Endpoint.Content(
-                            type = "application/xml",
                             reference = Custom(
                                 value = "Todo",
                                 isNullable = false,
@@ -664,7 +658,6 @@ class OpenAPIV3ParserTest {
                         status = "500",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Error",
                                 isNullable = false,
@@ -696,7 +689,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Todo",
                                 isNullable = true,
@@ -708,7 +700,6 @@ class OpenAPIV3ParserTest {
                         status = "500",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Error",
                                 isNullable = false,
@@ -962,7 +953,6 @@ class OpenAPIV3ParserTest {
                         status = "201",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "Address",
                                 isNullable = false,
@@ -974,7 +964,6 @@ class OpenAPIV3ParserTest {
                         status = "202",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "ResponserefGET202ResponseBody",
                                 isNullable = false,
@@ -1094,7 +1083,6 @@ class OpenAPIV3ParserTest {
                         status = "201",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "ResponserefGET201ResponseBody",
                                 isNullable = false,
@@ -1163,7 +1151,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(
                                 value = "RefarrayGET200ResponseBody",
                                 isNullable = false,
@@ -1283,7 +1270,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Primitive(
                                 type = Primitive.Type.String(
                                     constraint = Primitive.Type.Constraint.RegExp("/^\\d+\$/"),
@@ -1398,7 +1384,6 @@ class OpenAPIV3ParserTest {
                         status = "200",
                         headers = Shape(emptyList()),
                         content = Endpoint.Content(
-                            type = "application/json",
                             reference = Custom(value = "OneofGET200ResponseBody", isNullable = false),
                         ),
                     ),

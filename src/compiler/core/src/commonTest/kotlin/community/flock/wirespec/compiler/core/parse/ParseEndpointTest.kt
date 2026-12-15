@@ -202,7 +202,6 @@ class ParseEndpointTest {
                 method shouldBe POST
                 requests.shouldNotBeEmpty().shouldHaveSize(1).first().run {
                     content.shouldNotBeNull().run {
-                        type shouldBe "application/json"
                         reference.shouldBeInstanceOf<Reference.Custom>().run {
                             value shouldBe "Todo"
                         }
