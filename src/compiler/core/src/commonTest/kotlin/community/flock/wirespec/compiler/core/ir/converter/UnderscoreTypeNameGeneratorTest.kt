@@ -9,6 +9,7 @@ import community.flock.wirespec.compiler.core.ir.generator.RustGenerator
 import community.flock.wirespec.compiler.core.ir.generator.ScalaGenerator
 import community.flock.wirespec.compiler.core.ir.generator.TypeScriptGenerator
 import community.flock.wirespec.compiler.core.parse.ast.DefinitionIdentifier
+import community.flock.wirespec.compiler.core.parse.ast.Enum
 import community.flock.wirespec.compiler.core.parse.ast.Field
 import community.flock.wirespec.compiler.core.parse.ast.FieldIdentifier
 import community.flock.wirespec.compiler.core.parse.ast.Reference
@@ -92,6 +93,19 @@ class UnderscoreTypeNameGeneratorTest {
                 "$lang: underscore leaked into the nested generator:\n$nestedCode",
             )
         }
+    }
+
+    @Test
+    fun enumValueOfReceiverMatchesPascalCasedTypeName() {
+        val enum = Enum(
+            comment = null,
+            annotations = emptyList(),
+            identifier = DefinitionIdentifier("Limit_hostResourceResourceType"),
+            entries = setOf("account-deposit", "account-loan"),
+        )
+        val java = JavaGenerator.generate(enum.convertToGenerator() as Element)
+        assertTrue(java.contains("LimitHostResourceResourceType.valueOf("), java)
+        assertFalse(java.contains("Limit_hostResourceResourceType"), java)
     }
 
     @Test

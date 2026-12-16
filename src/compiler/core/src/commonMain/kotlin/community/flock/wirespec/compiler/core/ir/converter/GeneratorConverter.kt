@@ -440,7 +440,7 @@ public fun EnumWirespec.convertToGenerator(): File {
                 returnType(type(typeName))
                 returns(
                     FunctionCall(
-                        receiver = RawExpression(typeName),
+                        receiver = RawExpression(Name.of(typeName).pascalCase()),
                         name = Name.of("valueOf"),
                         arguments = mapOf(
                             Name.of("label") to FunctionCall(
