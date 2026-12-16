@@ -459,7 +459,7 @@ public fun EndpointWirespec.convert(): File {
     val endpoint = this
     val pathParams = path.filterIsInstance<EndpointWirespec.Segment.Param>()
     val requestContent = requests.first().content
-    val requestBodyType = requestContent?.reference?.convert() ?: Type.Unit
+    val requestBodyType = requestContent?.convert() ?: Type.Unit
 
     return file(identifier.toName()) {
         namespace(identifier.toName(), type("Wirespec.Endpoint")) {
@@ -532,7 +532,7 @@ public fun EndpointWirespec.convert(): File {
             // Pre-compute response names grouped by status prefix and content type
             val distinctResponses = endpoint.responses.distinctBy { it.status }
             val statusPrefixGroups = distinctResponses.groupBy { it.status.first() }
-            val contentTypeGroups = distinctResponses.groupBy { it.content?.reference }
+            val contentTypeGroups = distinctResponses.groupBy { it.content }
 
             val statusPrefixUnionNames = statusPrefixGroups.keys.map { "Response${it}XX" }
             val contentTypeUnionNames = contentTypeGroups.map { (ref, _) ->
@@ -565,7 +565,7 @@ public fun EndpointWirespec.convert(): File {
 
             // Individual response records (Response200, Response201, etc.) with hoisted Response<Status>Headers
             endpoint.responses.distinctBy { it.status }.forEach { response ->
-                val bodyType = response.content?.reference?.convert() ?: Type.Unit
+                val bodyType = response.content?.convert() ?: Type.Unit
                 val statusCode = response.status.toIntOrNull() ?: 0
                 val statusClassName = response.status.replaceFirstChar { it.uppercaseChar() }
                 val statusPrefix = response.status.first()
@@ -688,10 +688,10 @@ public fun EndpointWirespec.convert(): File {
                                     FunctionCall(
                                         receiver = VariableReference(Name.of("serialization")),
                                         name = Name("serialize", "Body"),
-                                        typeArguments = listOf(it.reference.convert()),
+                                        typeArguments = listOf(it.convert()),
                                         arguments = mapOf(
                                             Name.of("value") to FieldCall(VariableReference(Name.of("request")), Name.of("body")),
-                                            Name.of("type") to it.reference.toTypeDescriptor(),
+                                            Name.of("type") to it.toTypeDescriptor(),
                                         ),
                                     ),
                                 )
@@ -755,10 +755,10 @@ public fun EndpointWirespec.convert(): File {
                                     body = FunctionCall(
                                         receiver = VariableReference(Name.of("serialization")),
                                         name = Name("deserialize", "Body"),
-                                        typeArguments = listOf(it.reference.convert()),
+                                        typeArguments = listOf(it.convert()),
                                         arguments = mapOf(
                                             Name.of("value") to VariableReference(Name.of("it")),
-                                            Name.of("type") to it.reference.toTypeDescriptor(),
+                                            Name.of("type") to it.toTypeDescriptor(),
                                         ),
                                     ),
                                     alternative = ErrorStatement(Literal("body is null", Type.String)),
@@ -805,7 +805,7 @@ public fun EndpointWirespec.convert(): File {
                                                     name = Name("serialize", "Body"),
                                                     arguments = mapOf(
                                                         Name.of("value") to FieldCall(VariableReference(Name.of("r")), Name.of("body")),
-                                                        Name.of("type") to content.reference.toTypeDescriptor(),
+                                                        Name.of("type") to content.toTypeDescriptor(),
                                                     ),
                                                 ),
                                             )
@@ -857,10 +857,10 @@ public fun EndpointWirespec.convert(): File {
                                                     body = FunctionCall(
                                                         receiver = VariableReference(Name.of("serialization")),
                                                         name = Name("deserialize", "Body"),
-                                                        typeArguments = listOf(content.reference.convert()),
+                                                        typeArguments = listOf(content.convert()),
                                                         arguments = mapOf(
                                                             Name.of("value") to VariableReference(Name.of("it")),
-                                                            Name.of("type") to content.reference.toTypeDescriptor(),
+                                                            Name.of("type") to content.toTypeDescriptor(),
                                                         ),
                                                     ),
                                                     alternative = ErrorStatement(Literal("body is null", Type.String)),
@@ -1140,10 +1140,10 @@ public fun EndpointWirespec.requestParameters(): List<Pair<Name, Type>> = buildL
         .forEach { add(it.identifier.toName() to it.reference.convert()) }
     queries.fields.forEach { add(it.identifier.toName() to it.reference.convert()) }
     headers.fields.forEach { add(it.identifier.toName() to it.reference.convert()) }
-    requests.first().content?.let { add(Name.of("body") to it.reference.convert()) }
+    requests.first().content?.let { add(Name.of("body") to it.convert()) }
 }
 
 private fun EndpointWirespec.Response.responseParameters(): List<Pair<Name, Type>> = buildList {
     headers.fields.forEach { add(it.identifier.toName() to it.reference.convert()) }
-    content?.let { add(Name.of("body") to it.reference.convert()) }
+    content?.let { add(Name.of("body") to it.convert()) }
 }

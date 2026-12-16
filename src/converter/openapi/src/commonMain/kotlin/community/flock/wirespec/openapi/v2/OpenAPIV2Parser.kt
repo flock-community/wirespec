@@ -104,31 +104,24 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                 val operationProduces = (operation as? OpenAPIV20Operation)?.produces
                 val requests = parameters
                     .filter { it.location == OpenAPIV20ParameterLocation.BODY }
-                    .flatMap { requestBody ->
-                        (operationConsumes ?: consumes)
-                            .orEmpty()
-                            .distinct()
-                            .ifEmpty { listOf(APPLICATION_JSON) }
-                            .map { type ->
-                                val isNullable = false
-                                Endpoint.Request(
-                                    Endpoint.Content(
-                                        type = type,
-                                        reference = when (val schema = requestBody.schema) {
-                                            is OpenAPIReference -> toReference(schema, isNullable)
-                                            is Schema -> toReference(
-                                                schema,
-                                                className(name, "RequestBody"),
-                                                isNullable,
-                                            )
-
-                                            null -> TODO("Not yet implemented")
-                                        },
-                                    ),
+                    .map { requestBody ->
+                        val isNullable = false
+                        Endpoint.Request(
+                            when (val schema = requestBody.schema) {
+                                is OpenAPIReference -> toReference(schema, isNullable)
+                                is Schema -> toReference(
+                                    schema,
+                                    className(name, "RequestBody"),
+                                    isNullable,
                                 )
-                            }
+
+                                null -> TODO("Not yet implemented")
+                            },
+                        )
                     }
                     .ifEmpty { listOf(Endpoint.Request(null)) }
+                // The AST has no content types: `@OpenAPIContentType` on the endpoint names those of its request body.
+                val requestContentTypes = if (requests.any { it.content != null }) (operationConsumes ?: consumes).orEmpty() else emptyList()
                 val responses = operation.responses.orEmpty()
                     .mapValues { resolveResponse(it.value) }
                     .flatMap { (status, res) ->
@@ -137,24 +130,21 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                             .distinct()
                             .ifEmpty { listOf(APPLICATION_JSON) }
                             .map { type ->
-                                (res as? OpenAPIV20Response)?.schema?.let { schema ->
-                                    Endpoint.Content(
-                                        type = type,
-                                        reference = when (schema) {
-                                            is OpenAPIReference -> toReference(schema, false)
-                                            is Schema -> toReference(
-                                                schema,
-                                                className(name, status.value, "ResponseBody"),
-                                                false,
-                                            )
-                                        },
-                                    )
+                                type to (res as? OpenAPIV20Response)?.schema?.let { schema ->
+                                    when (schema) {
+                                        is OpenAPIReference -> toReference(schema, false)
+                                        is Schema -> toReference(
+                                            schema,
+                                            className(name, status.value, "ResponseBody"),
+                                            false,
+                                        )
+                                    }
                                 }
                             }
-                            .map { content ->
+                            .map { (type, content) ->
                                 Endpoint.Response(
                                     annotations = res.description.toDescriptionAnnotationList() +
-                                        listOfNotNull(content?.type).toContentTypeAnnotations(),
+                                        listOfNotNull(type.takeIf { content != null }).toContentTypeAnnotations(),
                                     status = status.value,
                                     headers = res.headers
                                         ?.map { (identifier, header) -> toField(header.resolveHeader(), identifier) }
@@ -164,7 +154,7 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                                 )
                             }
                     }
-                    .distinctBy { it.status to it.content }
+                    .distinct()
 
                 listOf(
                     Endpoint(
@@ -172,7 +162,7 @@ private fun OpenAPIV2Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                         annotations = operation.description.toDescriptionAnnotationList() +
                             operation.tags.orEmpty().filterNotNull().map { tagAnnotation(it) } +
                             operation.security.toOperationAnnotations() +
-                            requests.mapNotNull { it.content?.type }.toContentTypeAnnotations(),
+                            requestContentTypes.toContentTypeAnnotations(),
                         identifier = DefinitionIdentifier(name.sanitize()),
                         method = method,
                         path = segments,

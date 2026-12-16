@@ -181,11 +181,6 @@ private fun WsResponse.consume() = Endpoint.Response(
     annotations = annotations.map { it.consume() },
 )
 
-private fun WsContent.consume() = Endpoint.Content(
-    type = type,
-    reference = reference.consume(),
-)
-
 private fun WsReference.consume(): Reference = when (this) {
     is WsAny -> Reference.Any(
         isNullable = isNullable,
@@ -392,8 +387,6 @@ private fun Endpoint.Method.produce() = when (this) {
     Endpoint.Method.TRACE -> WsMethod.TRACE
 }
 
-private fun Endpoint.Content.produce() = WsContent(type, reference.produce())
-
 private fun Endpoint.Request.produce() = WsRequest(content?.produce())
 
 private fun List<Endpoint.Request>.produce() = map { it.produce() }.toTypedArray()
@@ -593,18 +586,15 @@ public class WsRegExpConstraint(public val value: String) : WsConstraint
 public class WsBoundConstraint(public val min: String?, public val max: String?) : WsConstraint
 
 @JsExport
-public class WsRequest(public val content: WsContent?)
+public class WsRequest(public val content: WsReference?)
 
 @JsExport
 public class WsResponse(
     public val status: String,
     public val headers: Array<WsField>,
-    public val content: WsContent?,
+    public val content: WsReference?,
     public val annotations: Array<WsAnnotation>,
 )
-
-@JsExport
-public class WsContent(public val type: String, public val reference: WsReference, public val isNullable: Boolean = false)
 
 @JsExport
 public class WsAnnotation(public val name: String, public val parameters: Array<WsAnnotationParameter>)

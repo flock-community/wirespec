@@ -353,10 +353,7 @@ class OpenAPIV2ParserTest {
                     Endpoint.Response(
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content(
-                            type = "application/json",
-                            reference = Custom(value = "Foo", isNullable = false),
-                        ),
+                        content = Custom(value = "Foo", isNullable = false),
                         annotations = "Ok".toDescriptionAnnotationList(),
                     ),
                 ),
