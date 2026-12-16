@@ -21,7 +21,7 @@
         </dependency>
         <dependency>
             <groupId>community.flock.kotlinx.openapi.bindings</groupId>
-            <artifactId>kotlin-openapi-bindings-jvm</artifactId>
+            <artifactId>kotlin-openapi-bindings-core-jvm</artifactId>
         </dependency>
 
         <dependency>
