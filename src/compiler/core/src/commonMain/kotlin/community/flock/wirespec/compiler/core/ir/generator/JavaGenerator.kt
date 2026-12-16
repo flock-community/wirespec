@@ -517,7 +517,7 @@ public object JavaGenerator :
         }
         is NullableOf -> "java.util.Optional.of(${expression.emit()})"
         is NullableGet -> "${expression.emit()}.get()"
-        is Constraint.RegexMatch -> "java.util.regex.Pattern.compile(\"${pattern.replace("\\", "\\\\")}\").matcher(${value.emit()}).find()"
+        is Constraint.RegexMatch -> "java.util.regex.Pattern.compile(\"${pattern.escapeStringLiteral('"')}\").matcher(${value.emit()}).find()"
         is Constraint.BoundCheck -> {
             val checks = listOfNotNull(
                 min?.let { "$it <= ${value.emit()}" },
