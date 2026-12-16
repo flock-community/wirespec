@@ -139,8 +139,15 @@ public open class JavaEmitter(
             is Union -> definition.convertToGenerator()
             else -> return null
         }
-        val sanitized = generatorFile.sanitizeNames(sanitizationConfig)
-        val generatorOwnName = "${definition.identifier.value}Generator"
+        val modelNames = module.statements.associate {
+            it.identifier.value to Name.of(it.identifier.value).pascalCase().sanitizeSymbol()
+        }
+        val sanitized = generatorFile.transform {
+            matching<Type.Custom> { type ->
+                modelNames[type.name.value()]?.let { type.copy(name = Name.of(it)) } ?: type
+            }
+        }.sanitizeNames(sanitizationConfig)
+        val generatorOwnName = "${Name.of(definition.identifier.value).pascalCase().sanitizeSymbol()}Generator"
         val modelImports = sanitized.collectCustomTypeNames()
             .asSequence()
             .filterNot { it.startsWith("Wirespec.") || it == "Wirespec" }
