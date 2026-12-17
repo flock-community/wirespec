@@ -2,18 +2,18 @@ package community.flock.wirespec.generated.model;
 
 import community.flock.wirespec.java.Wirespec;
 
-public enum MyAwesomeEnum implements Wirespec.Enum {
+public enum TestEnum implements Wirespec.Enum {
   ONE("ONE"),
   Two("Two"),
   THREE_MORE("THREE_MORE"),
   UnitedKingdom("UnitedKingdom"),
-  _1("-1"),
+  _NEGATIVE_1("-1"),
   _0("0"),
   _10("10"),
-  _999("-999"),
+  _NEGATIVE_999("-999"),
   _88("88");
   public final String label;
-  MyAwesomeEnum(String label) {
+  TestEnum(String label) {
     this.label = label;
   }
   @Override
@@ -28,14 +28,14 @@ public enum MyAwesomeEnum implements Wirespec.Enum {
 package community.flock.wirespec.generated.generator;
 
 import community.flock.wirespec.java.Wirespec;
-import community.flock.wirespec.generated.model.MyAwesomeEnum;
+import community.flock.wirespec.generated.model.TestEnum;
 
-public interface MyAwesomeEnumGenerator {
-  public static MyAwesomeEnum generate(Wirespec.Generator generator, java.util.List<String> path) {
-    return MyAwesomeEnum.valueOf(generator.generate(java.util.stream.Stream.of(path, java.util.List.<String>of("value")).flatMap(java.util.Collection::stream).toList(), new Wirespec.GeneratorFieldEnum(
+public interface TestEnumGenerator {
+  public static TestEnum generate(Wirespec.Generator generator, java.util.List<String> path) {
+    return TestEnum.valueOf(generator.generate(java.util.stream.Stream.of(path, java.util.List.<String>of("value")).flatMap(java.util.Collection::stream).toList(), new Wirespec.GeneratorFieldEnum(
       java.util.List.<String>of("ONE", "Two", "THREE_MORE", "UnitedKingdom", "-1", "0", "10", "-999", "88"),
       java.util.List.<java.util.Map<String, Object>>of(),
-      MyAwesomeEnum.class
+      TestEnum.class
     )));
   }
 }

@@ -2,7 +2,7 @@ use super::super::wirespec::*;
 use regex;
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub enum MyAwesomeEnum {
+pub enum TestEnum {
     #[default]
     ONE,
     Two,
@@ -14,55 +14,55 @@ pub enum MyAwesomeEnum {
     _999,
     _88,
 }
-impl Enum for MyAwesomeEnum {
+impl Enum for TestEnum {
     fn label(&self) -> &str {
         match self {
-            MyAwesomeEnum::ONE => "ONE",
-            MyAwesomeEnum::Two => "Two",
-            MyAwesomeEnum::THREEMORE => "THREE_MORE",
-            MyAwesomeEnum::UnitedKingdom => "UnitedKingdom",
-            MyAwesomeEnum::_1 => "-1",
-            MyAwesomeEnum::_0 => "0",
-            MyAwesomeEnum::_10 => "10",
-            MyAwesomeEnum::_999 => "-999",
-            MyAwesomeEnum::_88 => "88",
+            TestEnum::ONE => "ONE",
+            TestEnum::Two => "Two",
+            TestEnum::THREEMORE => "THREE_MORE",
+            TestEnum::UnitedKingdom => "UnitedKingdom",
+            TestEnum::_1 => "-1",
+            TestEnum::_0 => "0",
+            TestEnum::_10 => "10",
+            TestEnum::_999 => "-999",
+            TestEnum::_88 => "88",
         }
     }
     fn from_label(s: &str) -> Option<Self> {
         match s {
-            "ONE" => Some(MyAwesomeEnum::ONE),
-            "Two" => Some(MyAwesomeEnum::Two),
-            "THREE_MORE" => Some(MyAwesomeEnum::THREEMORE),
-            "UnitedKingdom" => Some(MyAwesomeEnum::UnitedKingdom),
-            "-1" => Some(MyAwesomeEnum::_1),
-            "0" => Some(MyAwesomeEnum::_0),
-            "10" => Some(MyAwesomeEnum::_10),
-            "-999" => Some(MyAwesomeEnum::_999),
-            "88" => Some(MyAwesomeEnum::_88),
+            "ONE" => Some(TestEnum::ONE),
+            "Two" => Some(TestEnum::Two),
+            "THREE_MORE" => Some(TestEnum::THREEMORE),
+            "UnitedKingdom" => Some(TestEnum::UnitedKingdom),
+            "-1" => Some(TestEnum::_1),
+            "0" => Some(TestEnum::_0),
+            "10" => Some(TestEnum::_10),
+            "-999" => Some(TestEnum::_999),
+            "88" => Some(TestEnum::_88),
             _ => None,
         }
     }
 }
-impl std::fmt::Display for MyAwesomeEnum {
+impl std::fmt::Display for TestEnum {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.label())
     }
 }
-impl std::str::FromStr for MyAwesomeEnum {
+impl std::str::FromStr for TestEnum {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::from_label(s).ok_or_else(|| format!("Unknown MyAwesomeEnum: {}", s))
+        Self::from_label(s).ok_or_else(|| format!("Unknown TestEnum: {}", s))
     }
 }
 
 use super::super::wirespec::*;
 use regex;
-use super::super::model::my_awesome_enum::MyAwesomeEnum;
+use super::super::model::test_enum::TestEnum;
 
-pub struct MyAwesomeEnumGenerator;
-impl MyAwesomeEnumGenerator {
-    pub fn generate(generator: &impl Generator, path: Vec<String>) -> MyAwesomeEnum {
-        return MyAwesomeEnum::from_label(generator.generate(vec![path.as_slice(), vec![String::from("value")].as_slice()].concat(), GeneratorFieldEnum { values: vec![String::from("ONE"), String::from("Two"), String::from("THREE_MORE"), String::from("UnitedKingdom"), String::from("-1"), String::from("0"), String::from("10"), String::from("-999"), String::from("88")], annotations: Vec::<std::collections::HashMap<String, Box<dyn std::any::Any>>>::new(), r#type: std::any::TypeId::of::<MyAwesomeEnum>() }).as_str()).expect("Unknown MyAwesomeEnum");
+pub struct TestEnumGenerator;
+impl TestEnumGenerator {
+    pub fn generate(generator: &impl Generator, path: Vec<String>) -> TestEnum {
+        return TestEnum::from_label(generator.generate(vec![path.as_slice(), vec![String::from("value")].as_slice()].concat(), GeneratorFieldEnum { values: vec![String::from("ONE"), String::from("Two"), String::from("THREE_MORE"), String::from("UnitedKingdom"), String::from("-1"), String::from("0"), String::from("10"), String::from("-999"), String::from("88")], annotations: Vec::<std::collections::HashMap<String, Box<dyn std::any::Any>>>::new(), r#type: std::any::TypeId::of::<TestEnum>() }).as_str()).expect("Unknown TestEnum");
     }
 }
 

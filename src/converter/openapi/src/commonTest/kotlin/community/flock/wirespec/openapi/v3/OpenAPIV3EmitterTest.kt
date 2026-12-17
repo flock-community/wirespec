@@ -555,7 +555,7 @@ class OpenAPIV3EmitterTest {
                 |  "paths": {},
                 |  "components": {
                 |    "schemas": {
-                |      "MyAwesomeEnum": {
+                |      "TestEnum": {
                 |        "type": "string",
                 |        "enum": ["ONE", "Two", "THREE_MORE", "UnitedKingdom", "-1", "0", "10", "-999", "88"]
                 |      }

@@ -5,7 +5,7 @@ public object CompileEnumTest : Fixture {
     override val source: String =
         // language=ws
         """
-        |enum MyAwesomeEnum {
+        |enum TestEnum {
         |  ONE, Two, THREE_MORE, UnitedKingdom, -1, 0, 10, -999, 88
         |}
         """.trimMargin()

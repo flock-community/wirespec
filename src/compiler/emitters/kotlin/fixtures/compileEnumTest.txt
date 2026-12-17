@@ -3,7 +3,7 @@ package community.flock.wirespec.generated.model
 import community.flock.wirespec.kotlin.Wirespec
 import kotlin.reflect.typeOf
 
-public enum class MyAwesomeEnum (override val label: String): Wirespec.Enum {
+public enum class TestEnum (override val label: String): Wirespec.Enum {
   ONE("ONE"),
   Two("Two"),
   THREE_MORE("THREE_MORE"),
@@ -22,13 +22,13 @@ package community.flock.wirespec.generated.generator
 
 import community.flock.wirespec.kotlin.Wirespec
 import kotlin.reflect.typeOf
-import community.flock.wirespec.generated.model.MyAwesomeEnum
+import community.flock.wirespec.generated.model.TestEnum
 
-public object MyAwesomeEnumGenerator {
-  public fun generate(generator: Wirespec.Generator, path: List<String>): MyAwesomeEnum =
-    MyAwesomeEnum.valueOf(generator.generate(path + listOf<String>("value"), Wirespec.GeneratorFieldEnum(
+public object TestEnumGenerator {
+  public fun generate(generator: Wirespec.Generator, path: List<String>): TestEnum =
+    TestEnum.valueOf(generator.generate(path + listOf<String>("value"), Wirespec.GeneratorFieldEnum(
       values = listOf<String>("ONE", "Two", "THREE_MORE", "UnitedKingdom", "-1", "0", "10", "-999", "88"),
       annotations = emptyList<Map<String, Any>>(),
-      type = typeOf<MyAwesomeEnum>()
+      type = typeOf<TestEnum>()
     )))
 }
