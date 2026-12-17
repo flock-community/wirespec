@@ -235,7 +235,7 @@ public open class JavaEmitter(
     override fun emitClient(endpoints: List<Endpoint>, logger: Logger): File {
         val imports = endpoints.flatMap { it.importReferences() }.distinctBy { it.value }
             .filter { imp -> endpoints.none { it.identifier.value == imp.value } }
-            .map { import("${packageName.value}.model", it.value) }
+            .map { import("${packageName.value}.model", Name.of(it.value).pascalCase().sanitizeSymbol()) }
         val endpointImports = endpoints.map { import("${packageName.value}.endpoint", it.identifier.value) }
         val clientImports = endpoints.map { import("${packageName.value}.client", "${it.identifier.value}Client") }
         val allImports = imports + endpointImports + clientImports
@@ -260,10 +260,15 @@ public open class JavaEmitter(
 
     private fun String.sanitizeKeywords() = if (this in reservedKeywords) "_$this" else this
 
-    private fun String.sanitizeEnum() = split("-", ", ", ".", " ", "//")
-        .joinToString("_")
-        .sanitizeFirstIsDigit()
-        .sanitizeKeywords()
+    private fun String.sanitizeEnum() =
+        if (startsWith("-") && length > 1 && drop(1).all { it.isDigit() }) {
+            "_NEGATIVE_${drop(1)}"
+        } else {
+            split("-", ", ", ".", " ", "//")
+                .joinToString("_")
+                .sanitizeFirstIsDigit()
+                .sanitizeKeywords()
+        }
 
      public companion object : Keywords by JavaGenerator
 

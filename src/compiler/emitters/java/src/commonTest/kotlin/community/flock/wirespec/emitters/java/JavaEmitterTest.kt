@@ -13,6 +13,7 @@ import community.flock.wirespec.compiler.core.ir.generator.JavaGenerator
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Definition
 import community.flock.wirespec.compiler.core.parse.ast.DefinitionIdentifier
+import community.flock.wirespec.compiler.core.parse.ast.Endpoint
 import community.flock.wirespec.compiler.core.parse.ast.Enum
 import community.flock.wirespec.compiler.core.parse.ast.Field
 import community.flock.wirespec.compiler.core.parse.ast.FieldIdentifier
@@ -48,6 +49,35 @@ import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
 class JavaEmitterTest {
+    @Test
+    fun signedNumericEnumLabelsHaveDistinctNames() {
+        val enum = Enum(null, emptyList(), DefinitionIdentifier("ErrorCode"), setOf("1", "-1", "-999"))
+        val root = Root(nonEmptyListOf(Module(FileUri(""), nonEmptyListOf(enum), emptyList())), emptyList())
+        val java = JavaEmitter().emit(root, noLogger).single { "/model/" in it.file }.result
+
+        java shouldContain "_1(\"1\")"
+        java shouldContain "_NEGATIVE_1(\"-1\")"
+        java shouldContain "_NEGATIVE_999(\"-999\")"
+    }
+
+    @Test
+    fun clientImportsUseEmittedModelNames() {
+        val endpoint = Endpoint(
+            comment = null,
+            annotations = emptyList(),
+            identifier = DefinitionIdentifier("GetError"),
+            method = Endpoint.Method.GET,
+            path = listOf(Endpoint.Segment.Literal("error")),
+            queries = Shape(emptyList()),
+            headers = Shape(emptyList()),
+            requests = listOf(Endpoint.Request(null)),
+            responses = listOf(Endpoint.Response("200", Shape(emptyList()), Reference.Custom("Error_code", false), emptyList())),
+        )
+        val java = JavaGenerator.generate(JavaEmitter().emitClient(listOf(endpoint), noLogger))
+
+        java shouldContain "import community.flock.wirespec.generated.model.ErrorCode;"
+        java shouldNotContain "import community.flock.wirespec.generated.model.Error_code;"
+    }
 
     @Test
     fun regexConstraintsEscapeJavaStringLiterals() {

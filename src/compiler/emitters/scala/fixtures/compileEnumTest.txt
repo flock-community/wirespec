@@ -3,16 +3,16 @@ package community.flock.wirespec.generated.model
 import community.flock.wirespec.scala.Wirespec
 import scala.reflect.ClassTag
 
-enum MyAwesomeEnum(override val label: String) extends Wirespec.Enum {
-  case ONE extends MyAwesomeEnum("ONE")
-  case Two extends MyAwesomeEnum("Two")
-  case THREE_MORE extends MyAwesomeEnum("THREE_MORE")
-  case UnitedKingdom extends MyAwesomeEnum("UnitedKingdom")
-  case _1 extends MyAwesomeEnum("-1")
-  case _0 extends MyAwesomeEnum("0")
-  case _10 extends MyAwesomeEnum("10")
-  case _999 extends MyAwesomeEnum("-999")
-  case _88 extends MyAwesomeEnum("88")
+enum TestEnum(override val label: String) extends Wirespec.Enum {
+  case ONE extends TestEnum("ONE")
+  case Two extends TestEnum("Two")
+  case THREE_MORE extends TestEnum("THREE_MORE")
+  case UnitedKingdom extends TestEnum("UnitedKingdom")
+  case _1 extends TestEnum("-1")
+  case _0 extends TestEnum("0")
+  case _10 extends TestEnum("10")
+  case _999 extends TestEnum("-999")
+  case _88 extends TestEnum("88")
   override def toString(): String = {
     label
   }
@@ -22,13 +22,13 @@ package community.flock.wirespec.generated.generator
 
 import community.flock.wirespec.scala.Wirespec
 import scala.reflect.ClassTag
-import community.flock.wirespec.generated.model.MyAwesomeEnum
+import community.flock.wirespec.generated.model.TestEnum
 
-object MyAwesomeEnumGenerator {
-  def generate(generator: Wirespec.Generator, path: List[String]): MyAwesomeEnum =
-    MyAwesomeEnum.valueOf(generator.generate(path ++ List("value"), new Wirespec.GeneratorFieldEnum(
+object TestEnumGenerator {
+  def generate(generator: Wirespec.Generator, path: List[String]): TestEnum =
+    TestEnum.valueOf(generator.generate(path ++ List("value"), new Wirespec.GeneratorFieldEnum(
       values = List("ONE", "Two", "THREE_MORE", "UnitedKingdom", "-1", "0", "10", "-999", "88"),
       annotations = List.empty[Map[String, Any]],
-      `type` = scala.reflect.classTag[MyAwesomeEnum]
+      `type` = scala.reflect.classTag[TestEnum]
     )))
 }

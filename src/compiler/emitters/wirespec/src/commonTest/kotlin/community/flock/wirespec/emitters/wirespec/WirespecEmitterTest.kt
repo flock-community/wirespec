@@ -132,7 +132,7 @@ class WirespecEmitterTest {
     @Test
     fun compileEnumTest() {
         val wirespec = """
-            |enum MyAwesomeEnum {
+            |enum TestEnum {
             |  ONE, Two, THREE_MORE, UnitedKingdom, -1, 0, 10, -999, 88
             |}
             |
