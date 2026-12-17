@@ -269,7 +269,7 @@ class AvroIdlEmitterTest {
             AvroIdlEmitter
         }
         val output = result.shouldBeRight()
-        output shouldContain "enum MyAwesomeEnum {"
+        output shouldContain "enum TestEnum {"
         output shouldContain "ONE"
         output shouldContain "Two"
         output shouldContain "THREE_MORE"

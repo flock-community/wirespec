@@ -414,7 +414,7 @@ class OpenAPIV2EmitterTest {
                 |  "produces": ["application/json"],
                 |  "paths": {},
                 |  "definitions": {
-                |    "MyAwesomeEnum": {
+                |    "TestEnum": {
                 |      "type": "string",
                 |      "enum": ["ONE", "Two", "THREE_MORE", "UnitedKingdom", "-1", "0", "10", "-999", "88"]
                 |    }

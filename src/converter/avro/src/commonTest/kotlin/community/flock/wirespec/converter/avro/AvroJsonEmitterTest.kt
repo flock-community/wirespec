@@ -625,7 +625,7 @@ class AvroJsonEmitterTest {
             |[
             |  {
             |    "type": "enum",
-            |    "name": "MyAwesomeEnum",
+            |    "name": "TestEnum",
             |    "symbols": [
             |      "ONE",
             |      "Two",
