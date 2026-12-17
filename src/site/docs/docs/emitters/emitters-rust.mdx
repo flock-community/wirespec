@@ -149,6 +149,18 @@ values reads as an empty list, and so does a required list parameter whose key i
 `BodySerializer` and a `BodyDeserializer`: the models have no serialization of their own. The
 [RustSerde](../integration/integration-rust-serde.mdx) extension adds it, so both can hand every body to `serde_json`.
 
+A `Bytes` body does not go through them: the raw request or response carries the bytes as they are. It also gets a
+`Content-Type` header with the media type of the body, `application/octet-stream` for a contract in Wirespec. To
+choose the media type per request, such as that of an uploaded file, declare the header in the contract:
+
+```wirespec
+endpoint UploadFile PUT Bytes /files #{`Content-Type`: String} -> {
+  204 -> Unit
+}
+```
+
+The header is then a parameter of the request, like any other, and the default is left out.
+
 ## Channel
 
 A channel becomes a module with a `Sender` trait to publish messages and a `Listener` trait to receive them:

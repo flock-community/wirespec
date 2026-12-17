@@ -10,3 +10,15 @@ endpoint PostNote POST Note /notes ?{role: Role, roles: Role[], limit: Integer?}
 endpoint GetCalendar GET /calendar ?{from: String?, to: String?} -> {
   200 -> Note
 }
+
+endpoint UploadFile PUT Bytes /files/{id: String} #{`File-Name`: String} -> {
+  200 -> Note
+}
+
+endpoint UploadImage PUT Bytes /images #{`Content-Type`: String} -> {
+  204 -> Unit
+}
+
+endpoint DownloadFile GET /files/{id: String} -> {
+  200 -> Bytes
+}

@@ -7,8 +7,8 @@ import { Languages } from "@site/src/components/Languages";
 
 <Languages languages={["Rust"]} />
 
-The generated Rust models have no serialization of their own: Wirespec hands every body to the `BodySerializer` and
-`BodyDeserializer` you provide. If you serialize with [serde](https://serde.rs), this integration ships an
+The generated Rust models have no serialization of their own: Wirespec hands every body but a `Bytes` body to the
+`BodySerializer` and `BodyDeserializer` you provide. If you serialize with [serde](https://serde.rs), this integration ships an
 [IR extension](../plugins/plugins.md#ir-extensions) that makes every generated model a serde type, so one small
 serializer covers all of them.
 

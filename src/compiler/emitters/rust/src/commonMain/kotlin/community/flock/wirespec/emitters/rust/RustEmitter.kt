@@ -224,6 +224,7 @@ public open class RustEmitter(
     override fun emit(endpoint: Endpoint): File = endpoint
         .convert()
         .withAbsentParametersLeftOut()
+        .withBytesBodies(endpoint)
         .withParameterFunctions()
         .flattenForRust()
         .withEncodedPathSegments()

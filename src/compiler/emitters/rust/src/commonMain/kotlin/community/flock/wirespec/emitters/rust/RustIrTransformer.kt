@@ -326,12 +326,12 @@ internal fun File.withErrorsReturned(): File = transform {
 
 private val readingFunctions = setOf("from_raw_request", "from_raw_response")
 
-private const val ERROR = "WirespecError"
+internal const val ERROR = "WirespecError"
 
 // Spelled out, so a model named `Result` cannot take its place.
 private fun LanguageType.orError(): LanguageType = LanguageType.Custom(Name(listOf("std::result::Result<${rustName()}, $ERROR>")))
 
-private fun Expression.orReturnError(): FunctionCall = FunctionCall(receiver = this, name = Name(listOf("?")))
+internal fun Expression.orReturnError(): FunctionCall = FunctionCall(receiver = this, name = Name(listOf("?")))
 
 private fun Expression.isDeserialization(): Boolean = this is FunctionCall && name.snakeCase() in deserializationFunctions
 

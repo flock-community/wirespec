@@ -4,6 +4,7 @@ import community.flock.wirespec.compiler.core.emit.EmitShared
 import community.flock.wirespec.compiler.core.ir.File
 import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.ir.generator.RustGenerator
+import community.flock.wirespec.compiler.core.parse.ast.Endpoint
 import community.flock.wirespec.compiler.test.CompileAnyTest
 import community.flock.wirespec.compiler.test.CompileChannelTest
 import community.flock.wirespec.compiler.test.CompileComplexModelTest
@@ -26,6 +27,7 @@ import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -165,6 +167,81 @@ class RustEmitterTest {
     }
 
     @Test
+    fun aBytesBodyIsPassedThroughWithAContentType() {
+        val ast = parse(
+            """
+            |type FileInfo { id: String }
+            |endpoint UploadFile PUT Bytes /files/{id: String} #{`File-Name`: String} -> {
+            |  200 -> FileInfo
+            |}
+            |endpoint DownloadFile GET /files/{id: String} -> {
+            |  200 -> Bytes
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+        val files = RustEmitter().emit(ast, noLogger)
+        val upload = files.single { it.file.endsWith("endpoint/upload_file.rs") }.result
+        val download = files.single { it.file.endsWith("endpoint/download_file.rs") }.result
+
+        upload shouldContain "(String::from(\"Content-Type\"), Some(vec![String::from(\"application/octet-stream\")]))"
+        upload shouldContain "body: Some(request.body) }"
+        upload shouldContain "request.body.ok_or(WirespecError::MissingBody)?"
+        download shouldContain "headers: parameters(std::collections::HashMap::from([(String::from(\"Content-Type\"), Some(vec![String::from(\"application/octet-stream\")]))])), body: Some(r.body) }"
+        download shouldContain "Response200::new(response.body.ok_or(WirespecError::MissingBody)?)"
+        (upload + download) shouldNotContain "TypeId::of::<Vec<u8>>"
+    }
+
+    @Test
+    fun aContentTypeTheContractDeclaresIsChosenByTheCaller() {
+        val ast = parse(
+            """
+            |endpoint UploadFile PUT Bytes /files #{`Content-Type`: String} -> {
+            |  204 -> Unit
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+        val upload = RustEmitter().emit(ast, noLogger).single { it.file.endsWith("endpoint/upload_file.rs") }.result
+
+        upload shouldContain "(String::from(\"Content-Type\"), Some(write_param(&request.headers.content_type, serialization)))"
+        upload shouldNotContain "application/octet-stream"
+    }
+
+    @Test
+    fun anOptionalBytesBodyWithoutAValueHasNoContentType() {
+        val ast = parse(
+            """
+            |endpoint UploadFile PUT Bytes? /files -> {
+            |  204 -> Unit
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+        val upload = RustEmitter().emit(ast, noLogger).single { it.file.endsWith("endpoint/upload_file.rs") }.result
+
+        upload shouldContain "(String::from(\"Content-Type\"), request.body.as_ref().map(|it| vec![String::from(\"application/octet-stream\")]))"
+        upload shouldContain "body: request.body }"
+        upload shouldContain "Request::new(request.body)"
+    }
+
+    @Test
+    fun theMediaTypeOfABytesBodyIsItsContentType() {
+        fun contentTypeOf(mediaType: String): String = parse(
+            """
+            |endpoint UploadFile PUT Bytes /files -> {
+            |  204 -> Unit
+            |}
+            """.trimMargin(),
+        ).shouldBeRight()
+            .let { ast -> ast.copy(modules = ast.modules.map { module -> module.copy(statements = module.statements.map { (it as Endpoint).withRequestMediaType(mediaType) }) }) }
+            .let { RustEmitter().emit(it, noLogger).single { file -> file.file.endsWith("endpoint/upload_file.rs") }.result }
+            .substringAfter("(String::from(\"Content-Type\"), Some(vec![String::from(\"")
+            .substringBefore("\")])")
+
+        contentTypeOf("image/png") shouldBe "image/png"
+        contentTypeOf("*/*") shouldBe "application/octet-stream"
+        contentTypeOf("multipart/mixed; boundary=\"b\"") shouldBe "multipart/mixed; boundary=\\\"b\\\""
+    }
+
+    @Test
     fun modFilesListTheModulesOfEveryFile() {
         val directory = "community/flock/wirespec/generated/"
         val files = listOf("model/cat", "model/owner", "channel/cats", "generator/cat_generator")
@@ -186,3 +263,5 @@ class RustEmitterTest {
             .shouldBeRight() shouldContain "pub self_: String,\n    pub r#type: String,"
     }
 }
+
+private fun Endpoint.withRequestMediaType(mediaType: String): Endpoint = copy(requests = requests.map { request -> request.copy(content = request.content?.copy(type = mediaType)) })

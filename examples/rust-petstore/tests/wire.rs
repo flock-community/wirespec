@@ -1,5 +1,5 @@
 //! What the generated code puts on the wire, for the contract in `wire.ws`: query parameters and headers of refined,
-//! enum, list and object types, and optional parameters.
+//! enum, list and object types, optional parameters, and `Bytes` bodies.
 
 #[rustfmt::skip]
 mod generated;
@@ -9,12 +9,15 @@ use std::collections::HashMap;
 use std::fmt::{Debug, Display};
 use std::str::FromStr;
 
-use generated::endpoint::{get_calendar, post_note};
+use generated::endpoint::{download_file, get_calendar, post_note, upload_file, upload_image};
 use generated::model::{message_id::MessageId, note::Note, role::Role, token::Token};
 use generated::wirespec::*;
 
+use download_file::DownloadFile;
 use get_calendar::GetCalendar;
 use post_note::PostNote;
+use upload_file::UploadFile;
+use upload_image::UploadImage;
 
 /// Writes a `Note` as `id:text` and a `Token` as its issuer, and every parameter with `Display` and `FromStr`.
 struct Text;
@@ -220,5 +223,66 @@ fn an_optional_parameter_without_a_value_is_absent() {
     assert_eq!(
         GetCalendar::from_raw_request(&Text, raw),
         Ok(get_calendar::Request::new(None, Some("2027".into())))
+    );
+}
+
+/// Not UTF-8, and `Text` panics on a body that is not a `Note` or a `Token`: these bytes only arrive if no serializer sees them.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+#[test]
+fn a_bytes_request_body_is_sent_as_it_is_with_a_content_type() {
+    let request = upload_file::Request::new("f1".into(), "cat.png".into(), PNG.to_vec());
+
+    let raw = UploadFile::to_raw_request(&Text, request.clone());
+
+    assert_eq!(raw.body.as_deref(), Some(PNG));
+    assert_eq!(raw.headers["Content-Type"], ["application/octet-stream"]);
+    assert_eq!(raw.headers["File-Name"], ["cat.png"]);
+    assert_eq!(UploadFile::from_raw_request(&Text, raw), Ok(request));
+}
+
+#[test]
+fn a_bytes_response_body_is_sent_as_it_is_with_a_content_type() {
+    let response = download_file::Response::from(download_file::Response200::new(PNG.to_vec()));
+
+    let raw = DownloadFile::to_raw_response(&Text, response.clone());
+
+    assert_eq!(raw.body.as_deref(), Some(PNG));
+    assert_eq!(raw.headers["Content-Type"], ["application/octet-stream"]);
+    assert_eq!(DownloadFile::from_raw_response(&Text, raw), Ok(response));
+}
+
+#[test]
+fn a_content_type_the_contract_declares_is_chosen_by_the_caller() {
+    let request = upload_image::Request::new("image/png".into(), PNG.to_vec());
+
+    let raw = UploadImage::to_raw_request(&Text, request.clone());
+
+    assert_eq!(
+        raw.headers,
+        HashMap::from([("Content-Type".into(), strings(&["image/png"]))])
+    );
+    assert_eq!(raw.body.as_deref(), Some(PNG));
+    assert_eq!(UploadImage::from_raw_request(&Text, raw), Ok(request));
+}
+
+#[test]
+fn a_missing_bytes_body_is_missing() {
+    let mut raw = raw_request(&["images"]);
+    raw.headers
+        .insert("Content-Type".into(), strings(&["image/png"]));
+    assert_eq!(
+        UploadImage::from_raw_request(&Text, raw),
+        Err(WirespecError::MissingBody)
+    );
+
+    let raw = RawResponse {
+        status_code: 200,
+        headers: HashMap::new(),
+        body: None,
+    };
+    assert_eq!(
+        DownloadFile::from_raw_response(&Text, raw),
+        Err(WirespecError::MissingBody)
     );
 }
