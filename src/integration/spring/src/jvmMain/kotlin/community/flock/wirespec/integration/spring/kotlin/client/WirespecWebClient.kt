@@ -3,6 +3,9 @@ package community.flock.wirespec.integration.spring.kotlin.client
 import community.flock.wirespec.integration.spring.shared.filterNotEmpty
 import community.flock.wirespec.kotlin.Wirespec
 import community.flock.wirespec.kotlin.Wirespec.Serialization
+import community.flock.wirespec.kotlin.serde.ContentSerialization
+import community.flock.wirespec.kotlin.serde.ContentTypeSerializationResolver
+import community.flock.wirespec.kotlin.serde.SerializationResolver
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -17,8 +20,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 public class WirespecWebClient(
     private val client: WebClient,
-    private val wirespecSerde: Serialization,
+    private val serializationResolver: SerializationResolver,
 ) {
+    /** Reads and writes every body with [wirespecSerde], as JSON. */
+    public constructor(client: WebClient, wirespecSerde: Serialization) :
+        this(client, ContentTypeSerializationResolver(ContentSerialization(MediaType.APPLICATION_JSON_VALUE, wirespecSerde)))
+
     private val toRequestCache = ConcurrentHashMap<Class<*>, Method>()
     private val fromResponseCache = ConcurrentHashMap<Class<*>, Method>()
 
@@ -32,13 +39,15 @@ public class WirespecWebClient(
             cls.declaredMethods.first { it.name == "fromRawResponse" || it.name == "fromResponse" }
         }
         val instance = declaringClass.getDeclaredField("INSTANCE").get(null)
-        val rawRequest = toRequest.invoke(instance, wirespecSerde, request) as Wirespec.RawRequest
-        val rawResponse = executeRequest(rawRequest, client)
-        return fromResponse.invoke(instance, wirespecSerde, rawResponse) as Res
+        val (contentType, serialization) = serializationResolver.writeRequest()
+        val rawRequest = toRequest.invoke(instance, serialization, request) as Wirespec.RawRequest
+        val rawResponse = executeRequest(rawRequest, contentType, client)
+        return fromResponse.invoke(instance, serializationResolver.readResponse(rawResponse).serialization, rawResponse) as Res
     }
 
     private suspend fun executeRequest(
         request: Wirespec.RawRequest,
+        contentType: String,
         client: WebClient,
     ): Wirespec.RawResponse = client
         .method(HttpMethod.valueOf(request.method))
@@ -50,13 +59,9 @@ public class WirespecWebClient(
         }
         .headers { headers ->
             request.headers.filterNotEmpty().forEach { (key, value) -> headers.addAll(key, value) }
+            if (request.body != null && headers.contentType == null) headers.contentType = MediaType.parseMediaType(contentType)
         }
-        .apply {
-            request.body?.let {
-                contentType(MediaType.APPLICATION_JSON)
-                bodyValue(it)
-            }
-        }
+        .apply { request.body?.let { bodyValue(it) } }
         .exchangeToMono { response ->
             response.bodyToMono<ByteArray>()
                 .map { body ->

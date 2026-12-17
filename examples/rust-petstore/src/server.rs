@@ -2,7 +2,10 @@
 //!
 //! Every generated endpoint knows its path template and method (`Api`), and converts between the raw
 //! and the typed request and response. `route!` hands those to actix-web, and `PetStore` implements
-//! the typed `Handler` of each endpoint.
+//! the typed `Handler` of each endpoint. `SERIALIZATION` chooses the serialization of each request
+//! and response: add a content type to it to serve that type as well.
+
+use std::sync::LazyLock;
 
 use actix_web::http::{Method, StatusCode};
 use actix_web::{HttpRequest, HttpResponse, web};
@@ -13,6 +16,7 @@ use crate::generated::model::{
     tag::Tag,
 };
 use crate::generated::wirespec::{Enum, RawRequest, RawResponse, Server};
+use crate::resolver::{ContentTypeSerializationResolver, SerializationResolver};
 use crate::serialization::Json;
 use crate::{group, ungroup};
 
@@ -25,12 +29,19 @@ macro_rules! route {
                     .unwrap(),
             )
             .to(|http: HttpRequest, body: web::Bytes| async move {
-                match $endpoint::$api::from_raw_request(&Json, to_raw_request(&http, body)) {
+                let raw_request = to_raw_request(&http, body);
+                let read = SERIALIZATION.read_request(&raw_request);
+                match $endpoint::$api::from_raw_request(read.serialization, raw_request.clone()) {
                     Ok(request) => {
                         let response =
                             <PetStore as $endpoint::$api::Handler>::$endpoint(&PetStore, request)
                                 .await;
-                        to_http_response($endpoint::$api::to_raw_response(&Json, response))
+                        // The type the request accepts, or the first serialization.
+                        let write = SERIALIZATION.write_response(&raw_request);
+                        to_http_response(
+                            $endpoint::$api::to_raw_response(write.serialization, response),
+                            write.content_type,
+                        )
                     }
                     // A request the contract does not allow: say what is wrong with it.
                     Err(error) => HttpResponse::BadRequest().body(error.to_string()),
@@ -39,6 +50,11 @@ macro_rules! route {
         )
     };
 }
+
+/// The Petstore serves JSON. To serve another content type too, make an enum over the formats that implements
+/// `Serialization` and add a variant per format: see `tests/content_types.rs`.
+static SERIALIZATION: LazyLock<ContentTypeSerializationResolver<Json>> =
+    LazyLock::new(|| ContentTypeSerializationResolver::new(("application/json", Json)));
 
 pub fn configure(config: &mut web::ServiceConfig) {
     route!(config, find_pets_by_status::FindPetsByStatus);
@@ -70,15 +86,21 @@ fn to_raw_request(http: &HttpRequest, body: web::Bytes) -> RawRequest {
     }
 }
 
-fn to_http_response(raw: RawResponse) -> HttpResponse {
+/// A body gets the content type of the serialization that wrote it, unless the contract declares one.
+fn to_http_response(raw: RawResponse, content_type: &str) -> HttpResponse {
     let mut response = HttpResponse::build(
         StatusCode::from_u16(raw.status_code as u16).expect("invalid status code"),
     );
     ungroup(&raw.headers).for_each(|(name, value)| {
         response.append_header((name.as_str(), value.as_str()));
     });
+    let declares_content_type = raw
+        .headers
+        .keys()
+        .any(|name| name.eq_ignore_ascii_case("Content-Type"));
     match raw.body {
-        Some(body) => response.content_type("application/json").body(body),
+        Some(body) if declares_content_type => response.body(body),
+        Some(body) => response.content_type(content_type).body(body),
         None => response.finish(),
     }
 }

@@ -1,5 +1,6 @@
 #[rustfmt::skip]
 pub mod generated;
+pub mod resolver;
 pub mod serialization;
 pub mod server;
 pub mod transportation;

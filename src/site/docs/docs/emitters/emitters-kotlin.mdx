@@ -137,6 +137,57 @@ API:
 ```kotlin wirespec file=Client.kt
 ```
 
+## Serialization per content type
+
+The conversion functions read and write every message with the serialization they are given, and leave the
+`Content-Type` and `Accept` headers alone: the content type is not part of the contract. To serve more content types,
+such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
+it. A `SerializationResolver` from the `wirespec-jvm` library
+(`community.flock.wirespec.integration:wirespec-jvm`) makes that choice. It has a function for each side of a call,
+and each returns a `ContentSerialization`, a serialization with the content type it reads and writes:
+
+| Function                    | Chooses the serialization                                               |
+|-----------------------------|-------------------------------------------------------------------------|
+| `writeRequest()`            | a client writes a request with                                          |
+| `readRequest(rawRequest)`   | a server reads a request with, such as by its `Content-Type`            |
+| `writeResponse(rawRequest)` | a server writes its response to a request with, such as by its `Accept` |
+| `readResponse(rawResponse)` | a client reads a response with, such as by its `Content-Type`           |
+
+`ContentTypeSerializationResolver` resolves by the headers, among the serializations you give it. It matches a
+`Content-Type` without its parameters, and picks the type the `Accept` header prefers by its quality values. The first
+serialization is the default: a client writes with it, and it reads and writes every message whose headers name no type
+of the others.
+
+```kotlin
+val resolver = ContentTypeSerializationResolver(
+    ContentSerialization("application/json", jsonSerialization),
+    ContentSerialization("application/xml", xmlSerialization),
+)
+
+// A server
+suspend fun serve(handler: UpdateTodo.Handler, rawRequest: Wirespec.RawRequest): Wirespec.RawResponse {
+    val request = UpdateTodo.fromRawRequest(resolver.readRequest(rawRequest).serialization, rawRequest)
+    val (contentType, serialization) = resolver.writeResponse(rawRequest)
+    return UpdateTodo.toRawResponse(serialization, handler.updateTodo(request))
+        .let { it.copy(headers = it.headers + ("Content-Type" to listOf(contentType))) }
+}
+
+// A client
+suspend fun call(transportation: Wirespec.Transportation, request: UpdateTodo.Request): UpdateTodo.Response<*> {
+    val (contentType, serialization) = resolver.writeRequest()
+    val rawRequest = UpdateTodo.toRawRequest(serialization, request)
+        .let { it.copy(headers = it.headers + ("Content-Type" to listOf(contentType))) }
+    val rawResponse = transportation.transport(rawRequest)
+    return UpdateTodo.fromRawResponse(resolver.readResponse(rawResponse).serialization, rawResponse)
+}
+```
+
+`jsonSerialization` and `xmlSerialization` stand for `Wirespec.Serialization`s of your own. To choose by something
+else, such as a query parameter, implement `SerializationResolver`: each function gets the raw message, with its
+headers and its body. The [Spring](../integration/integration-spring.mdx#serialization-per-content-type) and
+[WireMock](../integration/integration-wiremock.mdx#a-response-per-content-type) integrations take a resolver and do
+the above for you.
+
 ## Generator
 
 For every type, refined type, enum and union, a generator builds an instance with values from a `Wirespec.Generator`.

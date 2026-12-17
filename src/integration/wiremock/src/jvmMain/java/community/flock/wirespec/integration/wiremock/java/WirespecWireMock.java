@@ -4,12 +4,24 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.http.HttpHeader;
+import com.github.tomakehurst.wiremock.http.Request;
+import com.github.tomakehurst.wiremock.matching.MatchResult;
 import com.github.tomakehurst.wiremock.matching.UrlPattern;
 import community.flock.wirespec.integration.jackson.v2.java.WirespecSerialization;
 import community.flock.wirespec.java.Wirespec;
+import community.flock.wirespec.java.serde.ContentSerialization;
+import community.flock.wirespec.java.serde.ContentTypeSerializationResolver;
 
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Start building a WireMock stub for a Wirespec endpoint. Mirrors WireMock's own
@@ -67,6 +79,61 @@ public final class WirespecWireMock {
         public MappingBuilder willReturn(Res response, Wirespec.Serialization serialization) {
             return mapping.willReturn(responseBuilder(endpoint.getServer(serialization).to(response)));
         }
+
+        /**
+         * A stub per serialization of {@code resolver}, each for the requests that accept its content type, with
+         * {@code response} written in that type and with its {@code Content-Type}:
+         *
+         * <pre>
+         *     wirespec(GetTodos.api).willReturnPerContentType(new GetTodos.Response200(todos), resolver).forEach(server::stubFor);
+         * </pre>
+         *
+         * WireMock fixes the response of a stub when it is registered, so a stub cannot choose the serialization by
+         * the request it answers: one stub per content type can. They match a request with {@code resolver} itself, a
+         * matcher that only runs in the same JVM as the WireMock server.
+         */
+        public List<MappingBuilder> willReturnPerContentType(Res response, ContentTypeSerializationResolver resolver) {
+            return resolver.serializations().stream()
+                    .map(contentSerialization -> requestBuilder(endpoint)
+                            .andMatching(request -> MatchResult.of(resolver.writeResponse(toRawRequest(request)).equals(contentSerialization)))
+                            .willReturn(contentTypedResponseBuilder(endpoint.getServer(contentSerialization.serialization()).to(response), contentSerialization)))
+                    .toList();
+        }
+    }
+
+    private static ResponseDefinitionBuilder contentTypedResponseBuilder(Wirespec.RawResponse rawResponse, ContentSerialization contentSerialization) {
+        ResponseDefinitionBuilder builder = responseBuilder(rawResponse);
+        if (rawResponse.body().isPresent()) {
+            builder.withHeader("Content-Type", contentSerialization.contentType());
+        }
+        return builder;
+    }
+
+    static Wirespec.RawRequest toRawRequest(Request request) {
+        URI uri = URI.create(request.getAbsoluteUrl());
+        List<String> segments = Arrays.stream(uri.getRawPath().split("/"))
+                .filter(segment -> !segment.isEmpty())
+                .map(WirespecWireMock::decode)
+                .toList();
+        Map<String, List<String>> queries = Optional.ofNullable(uri.getRawQuery()).stream()
+                .flatMap(query -> Arrays.stream(query.split("&")))
+                .filter(param -> !param.isEmpty())
+                .map(param -> param.split("=", 2))
+                .collect(Collectors.groupingBy(
+                        param -> decode(param[0]),
+                        Collectors.mapping(param -> param.length > 1 ? decode(param[1]) : "", Collectors.toList())));
+        Map<String, List<String>> headers = request.getHeaders().all().stream()
+                .collect(Collectors.toMap(HttpHeader::key, HttpHeader::values, (first, second) -> first));
+        return new Wirespec.RawRequest(
+                request.getMethod().value(),
+                segments,
+                queries,
+                headers,
+                Optional.ofNullable(request.getBody()).filter(body -> body.length > 0));
+    }
+
+    private static String decode(String value) {
+        return URLDecoder.decode(value, StandardCharsets.UTF_8);
     }
 
     private static MappingBuilder requestBuilder(Wirespec.Server<?, ?> endpoint) {

@@ -1,9 +1,11 @@
 package community.flock.wirespec.integration.spring.kotlin.web
 
 import community.flock.wirespec.integration.spring.shared.WirespecJsonMapper
+import community.flock.wirespec.integration.spring.shared.extractHeaders
 import community.flock.wirespec.integration.spring.shared.extractPath
 import community.flock.wirespec.integration.spring.shared.extractQueries
 import community.flock.wirespec.kotlin.Wirespec
+import community.flock.wirespec.kotlin.serde.SerializationResolver
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.core.MethodParameter
 import org.springframework.http.MediaType
@@ -14,10 +16,9 @@ import org.springframework.web.method.support.ModelAndViewContainer
 import org.springframework.web.multipart.MultipartHttpServletRequest
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
-import java.util.stream.Collectors
 
 public class WirespecMethodArgumentResolver(
-    private val wirespecSerialization: Wirespec.Serialization,
+    private val serializationResolver: SerializationResolver,
     private val jsonMapper: WirespecJsonMapper,
 ) : HandlerMethodArgumentResolver {
 
@@ -38,7 +39,7 @@ public class WirespecMethodArgumentResolver(
         }
         val instance = declaringClass.getDeclaredField("INSTANCE").get(null)
         val rawRequest = servletRequest.toRawRequest()
-        return fromRequest.invoke(instance, wirespecSerialization, rawRequest) as Wirespec.Request<*>
+        return fromRequest.invoke(instance, serializationResolver.readRequest(rawRequest).serialization, rawRequest) as Wirespec.Request<*>
     }
 
     public fun HttpServletRequest.toRawRequest(): Wirespec.RawRequest {
@@ -57,7 +58,7 @@ public class WirespecMethodArgumentResolver(
                 method = method,
                 path = extractPath(),
                 queries = extractQueries(),
-                headers = headerNames.toList().associateWith { getHeaders(it).toList() },
+                headers = extractHeaders(),
                 body = jsonMapper.writeValueAsBytes(map),
             )
         }
@@ -65,8 +66,8 @@ public class WirespecMethodArgumentResolver(
             method = method,
             path = extractPath(),
             queries = extractQueries(),
-            headers = headerNames.toList().associateWith { getHeaders(it).toList() },
-            body = reader.lines().collect(Collectors.joining(System.lineSeparator())).toByteArray(),
+            headers = extractHeaders(),
+            body = inputStream.readAllBytes(),
         )
     }
 }
