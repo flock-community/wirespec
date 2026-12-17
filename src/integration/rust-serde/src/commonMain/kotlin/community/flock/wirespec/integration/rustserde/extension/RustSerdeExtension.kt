@@ -13,6 +13,7 @@ import community.flock.wirespec.compiler.core.ir.Namespace
 import community.flock.wirespec.compiler.core.ir.Package
 import community.flock.wirespec.compiler.core.ir.RawElement
 import community.flock.wirespec.compiler.core.ir.Struct
+import community.flock.wirespec.compiler.core.ir.Type
 import community.flock.wirespec.compiler.core.ir.Union
 import community.flock.wirespec.compiler.core.ir.extension.IrExtension
 import community.flock.wirespec.compiler.core.ir.fieldList
@@ -29,7 +30,8 @@ import community.flock.wirespec.compiler.core.parse.ast.Union as UnionDefinition
  * Makes the generated Rust models serializable with [serde](https://serde.rs), in the JSON form of the contract:
  *
  * - a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name: `item_id` is
- *   written as `itemId`;
+ *   written as `itemId`. An optional field without a value is left out, like the TypeScript emitter does, not written
+ *   as `null`;
  * - a refined type derives them as `#[serde(transparent)]`, so it is written as the value it wraps;
  * - an enum is written as its label, the Wirespec name of the entry;
  * - a union derives them as `#[serde(untagged)]`: a member is written as it is, without a property that names it,
@@ -77,7 +79,11 @@ public class RustSerdeExtension : IrExtension {
     // The emitter writes a field in snake case, so the Wirespec name comes from the definition: both list the fields
     // in the same order.
     private fun Struct.withWirespecFieldNames(type: TypeDefinition): Struct = copy(
-        fields = fieldList().zip(type.shape.fields) { field, definition -> listOf(rename(definition.identifier.value), field) }.flatten(),
+        fields = fieldList().zip(type.shape.fields) { field, definition -> listOf(field.serdeAttribute(definition.identifier.value), field) }.flatten(),
+    )
+
+    private fun Field.serdeAttribute(name: String): RawElement = RawElement(
+        listOfNotNull(rename(name), SKIP_NONE.takeIf { type is Type.Nullable }).joinToString(", ", "#[serde(", ")]"),
     )
 
     private fun Enum.labelSerialization(): RawElement = name.pascalCase().let { enum ->
@@ -122,6 +128,8 @@ public class RustSerdeExtension : IrExtension {
             "fn read_body_params<T: 'static>" to "fn read_body_params<T: serde::de::DeserializeOwned + 'static>",
         )
 
-        fun rename(name: String) = RawElement("#[serde(rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\")]")
+        const val SKIP_NONE = "skip_serializing_if = \"Option::is_none\""
+
+        fun rename(name: String) = "rename = \"${name.replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
 }

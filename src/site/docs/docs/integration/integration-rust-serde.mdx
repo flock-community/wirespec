@@ -16,7 +16,8 @@ serializer covers all of them.
 
 The extension adds serde to the models in the `model` directory, in the JSON form of the contract:
 
-- a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name;
+- a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name. An optional field
+  without a value is left out, not written as `null`. See [Optional fields](#optional-fields);
 - a refined type is `#[serde(transparent)]`, so it is written as the value it wraps;
 - an enum is written as its label, the Wirespec name of the entry;
 - a union is `#[serde(untagged)]`: a member is written as it is, without a property that names it, like the
@@ -100,6 +101,20 @@ the members in the order of the contract and takes the first one the JSON fits:
 The [Jackson](./integration-jackson.mdx#unions) and
 [kotlinx.serialization](./integration-kotlinx-serialization.mdx#unions) integrations write a union the same way, so
 each of them reads a union that another one writes.
+
+## Optional fields
+
+An optional field without a value is left out of the JSON, as the TypeScript emitter does:
+`DraftRequest { current: Some("draft me"), instruction: None }` is written as `{"current":"draft me"}`, not
+`{"current":"draft me","instruction":null}`. A missing field and a `null` both read as `None`.
+
+```rust
+#[serde(rename = "instruction", skip_serializing_if = "Option::is_none")]
+pub instruction: Option<String>,
+```
+
+So a Rust client and a TypeScript client send the same request. A server that reads `null` as "clear this field", as
+a partial update does, gets an absent field from both.
 
 ## Setup
 
