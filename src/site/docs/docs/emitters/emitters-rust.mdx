@@ -102,9 +102,6 @@ request and its responses:
   headers. The enum `Response` has a variant for every response, and `Response2XX`, `Response4XX`, `ResponseTodo` and
   `ResponseApiError` group them per status class and per body type.
 - **Handler and Call**: `Handler` is the trait the server implements, `Call` is the trait the client implements.
-  Their methods return a future that is `Send`, so a server on a multi-threaded runtime can serve them and a caller
-  can spawn them. An `async fn` implements them, as long as what it holds across an `.await` is `Send`; see
-  [Send futures](#send-futures).
 - **Serialization**: the inner module `UpdateTodo` has the functions `to_raw_request`, `from_raw_request`,
   `to_raw_response` and `from_raw_response`. They convert between the typed request and response and the
   `RawRequest` and `RawResponse` that go over the wire, and delegate the serialization of the path, parameters,
@@ -162,9 +159,9 @@ A channel becomes a module with a `Sender` trait to publish messages and a `List
 
 ## RPC
 
-An RPC becomes a module with a `Service` trait to implement. Its methods return a future that is `Send`, and an
-`async fn` implements them. Because `CompleteTodo` declares an error, the service returns a `Response` enum with a
-`Result` and an `Error` variant. Without an error, it returns the result type directly:
+An RPC becomes a module with a `Service` trait to implement. Because `CompleteTodo` declares an error, the service
+returns a `Response` enum with a `Result` and an `Error` variant. Without an error, it returns the result type
+directly:
 
 ```rust wirespec file=rpc/complete_todo.rs
 ```
@@ -186,12 +183,9 @@ the whole API:
 
 ## Send futures
 
-The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, and the generated clients ask for a
-serialization and a transportation that are `Sync`, so they can run on a multi-threaded runtime such as tokio. An
-implementation that holds an `Rc` across an `.await` does not compile: hold an `Arc` instead. On a single-threaded
-runtime, such as wasm in the browser, where the futures of the platform are not `Send`, wrap them, and the values the
-transport holds, in a type that is `Send` because it only lets the thread that made it use what it wraps, such as
-[`SendWrapper`](https://crates.io/crates/send_wrapper) with its `futures` feature.
+The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, so they run on a multi-threaded runtime
+such as tokio. An `async fn` implements them, as long as what it holds across an `.await` is `Send`: hold an `Arc`, not
+an `Rc`. On wasm, wrap the futures of the platform in [`SendWrapper`](https://crates.io/crates/send_wrapper).
 
 ## Generator
 

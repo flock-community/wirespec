@@ -83,7 +83,7 @@ Each endpoint gets its own module. Take `endpoint/get_pet_by_id.rs` as an exampl
 - `Response` is an enum with one variant per status code: `Response200(Response200)`, `Response400(..)` and
   `Response404(..)`.
 - `GetPetById::Handler` is the trait the server implements:
-  `fn get_pet_by_id(&self, request: Request) -> impl Future<Output = Response> + Send`. An `async fn` implements it.
+  `fn get_pet_by_id(&self, request: Request) -> impl Future<Output = Response> + Send`.
 - `GetPetById::Call` is the trait the client offers:
   `fn get_pet_by_id(&self, pet_id: i64) -> impl Future<Output = Result<Response, WirespecError>> + Send`.
 - `GetPetById::to_raw_request`, `from_raw_request`, `to_raw_response` and `from_raw_response` convert between the typed
@@ -145,7 +145,7 @@ code joins and splits a list such as `status=available&status=sold`.
 
 `Transportation` has a single method,
 `fn transport(&self, request: &RawRequest) -> impl Future<Output = Result<RawResponse, WirespecError>> + Send`. `Http`
-implements it with an `async fn` and `reqwest`:
+implements it with `reqwest`:
 
 1. It appends the path segments to the base URL. The generated code percent-encoded them already.
 2. It adds the query parameters and headers.
@@ -197,9 +197,6 @@ impl get_pet_by_id::GetPetById::Handler for PetStore {
 4. converts the `Response` back with `to_raw_response(&Json, ..)` and returns it as an actix-web response.
 
 To serve another endpoint, implement its `Handler` for `PetStore` and add a `route!` line to `configure`.
-
-The futures of the generated traits are `Send`, so frameworks that require `Send` handlers, such as axum, can serve
-them too.
 
 ### Good to know
 
