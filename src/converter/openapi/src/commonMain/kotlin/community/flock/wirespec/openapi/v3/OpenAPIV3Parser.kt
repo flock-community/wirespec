@@ -160,26 +160,20 @@ private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                     .filter { it.location == OpenAPIV30ParameterLocation.HEADER }
                     .map { toField(it, className(name, "Parameter", it.name)) }
                     .let(::Shape)
-                val requests = operation.requestBody?.let { resolve(it) }
+                val requestBodies = operation.requestBody?.let { resolve(it) }
                     ?.let { requestBody ->
                         val isNullable = false
                         requestBody.content?.map { (mediaType, mediaObject) ->
-                            val reference = when (val schema = mediaObject.schema) {
+                            mediaType.value to when (val schema = mediaObject.schema) {
                                 is OpenAPIReference -> toReference(schema, isNullable)
                                 is Schema -> toReference(schema, isNullable, className(name, "RequestBody"))
                                 null -> null
                             }
-                            reference?.let {
-                                Endpoint.Request(
-                                    Endpoint.Content(
-                                        type = mediaType.value,
-                                        reference = reference,
-                                    ),
-                                )
-                            } ?: Endpoint.Request(null)
                         }
                     }
-                    ?: listOf(Endpoint.Request(null))
+                val requests = requestBodies?.map { (_, content) -> Endpoint.Request(content) } ?: listOf(Endpoint.Request(null))
+                // The AST has no content types: `@OpenAPIContentType` on the endpoint names those of its request bodies, in order.
+                val requestContentTypes = requestBodies.orEmpty().mapNotNull { (contentType, content) -> content?.let { contentType } }
 
                 val responses = operation.responses.orEmpty().flatMap { (status, res) ->
                     resolve(res).let { response ->
@@ -207,19 +201,16 @@ private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                                     headers = response.headers?.map { entry ->
                                         toField(resolve(entry.value), entry.key, className(name, "ResponseHeader"))
                                     }.orEmpty().let(::Shape),
-                                    content = Endpoint.Content(
-                                        type = contentType.value,
-                                        reference = when (val schema = media.schema) {
-                                            is OpenAPIReference -> toReference(schema, isNullable)
-                                            is Schema -> toReference(
-                                                schema,
-                                                isNullable,
-                                                className(name, status.value, "ResponseBody"),
-                                            )
+                                    content = when (val schema = media.schema) {
+                                        is OpenAPIReference -> toReference(schema, isNullable)
+                                        is Schema -> toReference(
+                                            schema,
+                                            isNullable,
+                                            className(name, status.value, "ResponseBody"),
+                                        )
 
-                                            null -> Reference.Any(isNullable)
-                                        },
-                                    ),
+                                        null -> Reference.Any(isNullable)
+                                    },
                                 )
                             }
                         }
@@ -231,7 +222,7 @@ private fun OpenAPIV3Model.parseEndpoints(): List<Definition> = paths.orEmpty()
                     annotations = operation.description.toDescriptionAnnotationList() +
                         operation.tags.orEmpty().filterNotNull().map { tagAnnotation(it) } +
                         operation.security.toOperationAnnotations() +
-                        requests.mapNotNull { it.content?.type }.toContentTypeAnnotations() +
+                        requestContentTypes.toContentTypeAnnotations() +
                         operation.servers.orEmpty().map { it.toServerInfo().toAnnotation() },
                     identifier = DefinitionIdentifier(name),
                     method = method,

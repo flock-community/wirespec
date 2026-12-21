@@ -397,7 +397,7 @@ internal data class EndpointShape(
                 .map { NamedTypedField(it.identifier.value, it.reference.convert(), it.reference.isNullable) }
             val headerFields = endpoint.headers.fields
                 .map { NamedTypedField(it.identifier.value, it.reference.convert(), it.reference.isNullable) }
-            val bodyRef = endpoint.requests.firstOrNull()?.content?.reference
+            val bodyRef = endpoint.requests.firstOrNull()?.content
             val (bodyKind, bodyElementType) = classifyBody(bodyRef)
             val bodyPrimitiveType = bodyRef
                 ?.takeIf { bodyKind == BodyKind.Primitive }
@@ -411,7 +411,7 @@ internal data class EndpointShape(
             val responseVariants = endpoint.responses
                 .mapNotNull { response ->
                     val status = response.status.takeIf { it.all(Char::isDigit) } ?: return@mapNotNull null
-                    val respBodyRef = response.content?.reference
+                    val respBodyRef = response.content
                     val respBodyType = respBodyRef?.let { if (it is Reference.Unit) null else it.convert() }
                     val (respBodyKind, respElementName) = classifyBody(respBodyRef)
                     ResponseVariantShape(
@@ -433,7 +433,7 @@ internal data class EndpointShape(
                 endpoint.headers.fields.forEach { add(it.reference) }
                 if (bodyRef != null) add(bodyRef)
                 endpoint.responses.forEach { response ->
-                    response.content?.reference?.let { add(it) }
+                    response.content?.let { add(it) }
                     response.headers.fields.forEach { add(it.reference) }
                 }
             }

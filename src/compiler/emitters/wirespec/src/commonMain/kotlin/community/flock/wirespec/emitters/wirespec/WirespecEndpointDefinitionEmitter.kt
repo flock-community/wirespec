@@ -10,7 +10,7 @@ internal interface WirespecEndpointDefinitionEmitter:  EndpointDefinitionEmitter
 
     override fun emit(endpoint: Endpoint) = """
         |endpoint ${emit(endpoint.identifier)} ${endpoint.method}${endpoint.requests.emitRequest()} ${endpoint.path.emitPath()}${endpoint.queries.emitQuery()}${endpoint.headers.emitHeader()} -> {
-        |${endpoint.responses.joinToString("\n") { "$Spacer${it.annotations.joinToString("") { annotation -> "${annotation.emit()} " }}${it.status.fixStatus()} -> ${it.content?.reference?.emit() ?: "Unit"}${it.headers.emitHeader()}" }}
+        |${endpoint.responses.joinToString("\n") { "$Spacer${it.annotations.joinToString("") { annotation -> "${annotation.emit()} " }}${it.status.fixStatus()} -> ${it.content?.emit() ?: "Unit"}${it.headers.emitHeader()}" }}
         |}
         |
     """.trimMargin()
@@ -23,7 +23,7 @@ internal interface WirespecEndpointDefinitionEmitter:  EndpointDefinitionEmitter
     }
 
     private fun List<Endpoint.Request>.emitRequest() =
-        firstOrNull()?.content?.reference?.emit()?.let { " $it" }.orEmpty()
+        firstOrNull()?.content?.emit()?.let { " $it" }.orEmpty()
 
     private fun Shape.emitQuery() = value.takeIf { it.isNotEmpty() }
         ?.joinToString(",", "{", "}") { it.emit() }

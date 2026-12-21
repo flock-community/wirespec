@@ -89,7 +89,7 @@ abstract class OpenAPIV3VersionParserTest(private val resourceDir: String) {
                     Endpoint.Response(
                         status = "200",
                         headers = Shape(emptyList()),
-                        content = Endpoint.Content("application/json", Custom("Pet", true)),
+                        content = Custom("Pet", true),
                         annotations = "OK".toDescriptionAnnotationList(),
                     ),
                     Endpoint.Response(

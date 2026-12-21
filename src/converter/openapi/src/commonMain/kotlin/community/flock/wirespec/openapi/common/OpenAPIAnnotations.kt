@@ -10,6 +10,7 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Annotation
 import community.flock.wirespec.compiler.core.parse.ast.Endpoint
 import community.flock.wirespec.compiler.core.parse.ast.HasAnnotations
+import community.flock.wirespec.compiler.core.parse.ast.Reference
 import community.flock.wirespec.compiler.core.parse.ast.SpecAnnotation
 
 /**
@@ -374,24 +375,32 @@ internal fun List<String>.toContentTypeAnnotations(): List<Annotation> = distinc
     ?.let { annotation(OpenAPIAnnotations.CONTENT_TYPE, it) }
     .let(::listOfNotNull)
 
+/** A body under one of its content types: the AST has no content types, `@OpenAPIContentType` names them. */
+internal data class Body(val contentType: String, val reference: Reference)
+
 /**
- * The request bodies of the endpoint, one per content type. A Wirespec endpoint has one request body, so
- * `@OpenAPIContentType` on the endpoint names its content types; an endpoint that comes straight from an OpenAPI
- * document has a request per content type, each with its own.
+ * The request bodies of the endpoint, one per content type that `@OpenAPIContentType` on the endpoint names. A Wirespec
+ * endpoint has one request body, sent as each of them; an endpoint that comes straight from an OpenAPI document has a
+ * request per content type, in the order the annotation names them.
  */
-internal fun Endpoint.requestContents(): List<Endpoint.Content> = requests.mapNotNull { it.content }
-    .let { contents -> contents.singleOrNull()?.withContentTypes(annotations) ?: contents }
+internal fun Endpoint.requestBodies(): List<Body> = annotations.contentTypes().let { types ->
+    requests.mapNotNull { it.content }.let { contents ->
+        contents.singleOrNull()
+            ?.let { content -> types.map { Body(it, content) } }
+            ?: types.zip(contents, ::Body)
+    }
+}
 
 /** The body of the response, once per content type that `@OpenAPIContentType` on the response names. */
-internal fun Endpoint.Response.contents(): List<Endpoint.Content> = content?.withContentTypes(annotations).orEmpty()
+internal fun Endpoint.Response.bodies(): List<Body> = content
+    ?.let { content -> annotations.contentTypes().map { Body(it, content) } }
+    .orEmpty()
 
-private fun Endpoint.Content.withContentTypes(annotations: List<Annotation>): List<Endpoint.Content> = annotations.contentTypes()
-    .map { copy(type = it) }
-    .ifEmpty { listOf(this) }
-
+/** The content types that `@OpenAPIContentType` names: without the annotation a body is JSON. */
 private fun List<Annotation>.contentTypes(): List<String> = named(OpenAPIAnnotations.CONTENT_TYPE)
     .flatMap { it.positional()?.strings().orEmpty() }
     .distinct()
+    .ifEmpty { listOf(APPLICATION_JSON) }
 
 internal fun tagAnnotation(name: String, description: String? = null): Annotation = annotation(OpenAPIAnnotations.TAG, Annotation.Value.Single(name), parameter("description", description))
 

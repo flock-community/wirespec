@@ -41,14 +41,14 @@ import community.flock.wirespec.openapi.common.SecurityRequirement
 import community.flock.wirespec.openapi.common.SecuritySchemeInfo
 import community.flock.wirespec.openapi.common.ServerInfo
 import community.flock.wirespec.openapi.common.SpecMetadata
-import community.flock.wirespec.openapi.common.contents
+import community.flock.wirespec.openapi.common.bodies
 import community.flock.wirespec.openapi.common.emitFormat
 import community.flock.wirespec.openapi.common.emitPattern
 import community.flock.wirespec.openapi.common.filterNotNullValues
 import community.flock.wirespec.openapi.common.findDescription
 import community.flock.wirespec.openapi.common.json
 import community.flock.wirespec.openapi.common.openAPIProblems
-import community.flock.wirespec.openapi.common.requestContents
+import community.flock.wirespec.openapi.common.requestBodies
 import community.flock.wirespec.openapi.common.securityRequirements
 import community.flock.wirespec.openapi.common.tags
 import community.flock.wirespec.openapi.common.toSchemaDefault
@@ -300,8 +300,8 @@ public object OpenAPIV2Emitter : SpecInfoEmitter {
         operationId = identifier.value,
         description = annotations.findDescription() ?: comment?.value,
         security = annotations.securityRequirements()?.withoutSchemes(unsupportedSchemes, identifier.value, logger),
-        consumes = requestContents().map { it.type }.distinct().ifEmpty { null },
-        produces = responses.flatMap { it.contents() }.map { it.type }.distinct().ifEmpty { null },
+        consumes = requestBodies().map { it.contentType }.distinct().ifEmpty { null },
+        produces = responses.flatMap { it.bodies() }.map { it.contentType }.distinct().ifEmpty { null },
         parameters = requests
             .mapNotNull { it.content }
             .take(1)
@@ -309,8 +309,8 @@ public object OpenAPIV2Emitter : SpecInfoEmitter {
                 OpenAPIV20Parameter(
                     `in` = OpenAPIV20ParameterLocation.BODY,
                     name = "RequestBody",
-                    schema = it.reference.toSchemaOrReference(),
-                    required = !it.reference.isNullable,
+                    schema = it.toSchemaOrReference(),
+                    required = !it.isNullable,
                 )
             } + queries.fields.map { it.emitParameter(OpenAPIV20ParameterLocation.QUERY) } + headers.fields.map {
             it.emitParameter(
@@ -331,18 +331,15 @@ public object OpenAPIV2Emitter : SpecInfoEmitter {
                             items = (it.reference as? Reference.Iterable)?.reference?.toSchemaOrReference(),
                         )
                     },
-                    schema = response.content
-                        ?.takeIf { content -> content.reference !is Reference.Unit }
-                        ?.let { content ->
-                            when (val ref = content.reference) {
-                                is Reference.Iterable -> OpenAPIV20Schema(
-                                    type = OpenAPIV20Type.ARRAY,
-                                    items = ref.reference.toSchemaOrReference(),
-                                )
+                    schema = when (val content = response.content) {
+                        null, is Reference.Unit -> null
+                        is Reference.Iterable -> OpenAPIV20Schema(
+                            type = OpenAPIV20Type.ARRAY,
+                            items = content.reference.toSchemaOrReference(),
+                        )
 
-                                else -> ref.toSchemaOrReference()
-                            }
-                        },
+                        else -> content.toSchemaOrReference()
+                    },
                 )
             },
     )

@@ -12,7 +12,15 @@ import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
 import community.flock.wirespec.compiler.core.ir.generator.JavaGenerator
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Definition
+import community.flock.wirespec.compiler.core.parse.ast.DefinitionIdentifier
+import community.flock.wirespec.compiler.core.parse.ast.Enum
+import community.flock.wirespec.compiler.core.parse.ast.Field
+import community.flock.wirespec.compiler.core.parse.ast.FieldIdentifier
 import community.flock.wirespec.compiler.core.parse.ast.Module
+import community.flock.wirespec.compiler.core.parse.ast.Reference
+import community.flock.wirespec.compiler.core.parse.ast.Root
+import community.flock.wirespec.compiler.core.parse.ast.Shape
+import community.flock.wirespec.compiler.core.parse.ast.Type
 import community.flock.wirespec.compiler.test.CompileAnyTest
 import community.flock.wirespec.compiler.test.CompileChannelTest
 import community.flock.wirespec.compiler.test.CompileComplexModelTest
@@ -30,6 +38,7 @@ import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
 import community.flock.wirespec.compiler.test.NodeFixtures
 import community.flock.wirespec.compiler.utils.NoLogger
+import community.flock.wirespec.compiler.utils.noLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
@@ -39,6 +48,44 @@ import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
 class JavaEmitterTest {
+
+    @Test
+    fun regexConstraintsEscapeJavaStringLiterals() {
+        val regex = community.flock.wirespec.compiler.core.ir.Constraint.RegexMatch(
+            "^[\\w\\\"\\n\\r\\t]*$",
+            "",
+            community.flock.wirespec.compiler.core.ir.RawExpression("value"),
+        )
+        val function = community.flock.wirespec.compiler.core.ir.Function(
+            name = community.flock.wirespec.compiler.core.ir.Name("validate"),
+            parameters = emptyList(),
+            returnType = community.flock.wirespec.compiler.core.ir.Type.Boolean,
+            body = listOf(community.flock.wirespec.compiler.core.ir.ReturnStatement(regex)),
+        )
+        JavaGenerator.generate(function) shouldContain
+            """java.util.regex.Pattern.compile("^[\\w\\\"\\n\\r\\t]*$").matcher(value).find()"""
+    }
+
+    @Test
+    fun generatorReferencesUseSanitizedSchemaNames() {
+        val type = Type(
+            null,
+            emptyList(),
+            DefinitionIdentifier("Error_1.0"),
+            Shape(listOf(Field(emptyList(), FieldIdentifier("severity"), Reference.Custom("Error_1.0_severity", false)))),
+            emptyList(),
+        )
+        val enum = Enum(null, emptyList(), DefinitionIdentifier("Error_1.0_severity"), setOf("critical"))
+        val root = Root(nonEmptyListOf(Module(FileUri(""), nonEmptyListOf(type, enum), emptyList())), emptyList())
+        val output = JavaEmitter().emit(root, noLogger).filter { "/generator/" in it.file }
+        output.size shouldBe 2
+        val java = output.joinToString("\n") { it.result }
+        java shouldNotContain "Error_1.0"
+        java shouldContain "import community.flock.wirespec.generated.model.Error10;"
+        java shouldContain "return new Error10("
+        java shouldContain "Error10Severity.valueOf("
+        java shouldContain "Error10Severity.class"
+    }
 
     @Test
     fun compilePartTest() {
