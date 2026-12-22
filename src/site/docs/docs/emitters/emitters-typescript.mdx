@@ -182,6 +182,59 @@ converts it with `toRawRequest`, sends it with a `Wirespec.Transportation` and c
 ```typescript wirespec file=Client.ts
 ```
 
+## Serialization per content type
+
+The conversion functions read and write every message with the serialization they are given, and leave the
+`Content-Type` and `Accept` headers alone: the content type is not part of the contract. To serve more content types,
+such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
+it. A `SerializationResolver` from the npm package (`@flock/wirespec/serialization`) makes that
+choice. It has a function for each side of a call, and each returns a `ContentSerialization`, a serialization with the
+content type it reads and writes:
+
+| Function                    | Chooses the serialization                                               |
+|-----------------------------|-------------------------------------------------------------------------|
+| `writeRequest()`            | a client writes a request with                                          |
+| `readRequest(rawRequest)`   | a server reads a request with, such as by its `Content-Type`            |
+| `writeResponse(rawRequest)` | a server writes its response to a request with, such as by its `Accept` |
+| `readResponse(rawResponse)` | a client reads a response with, such as by its `Content-Type`           |
+
+`contentTypeSerializationResolver` resolves by the headers, among the serializations you give it. It matches a
+`Content-Type` without its parameters, and picks the type the `Accept` header prefers by its quality values. The first
+serialization is the default: a client writes with it, and it reads and writes every message whose headers name no type
+of the others.
+
+```typescript
+import { contentTypeSerializationResolver, wirespecSerialization } from "@flock/wirespec/serialization";
+
+const resolver = contentTypeSerializationResolver(
+  { contentType: "application/json", serialization: wirespecSerialization },
+  { contentType: "application/xml", serialization: xmlSerialization },
+);
+
+// A server
+const serve = async (handler: UpdateTodo.Handler, rawRequest: Wirespec.RawRequest): Promise<Wirespec.RawResponse> => {
+  const request = UpdateTodo.fromRawRequest(resolver.readRequest(rawRequest).serialization, rawRequest);
+  const { contentType, serialization } = resolver.writeResponse(rawRequest);
+  const rawResponse = UpdateTodo.toRawResponse(serialization, await handler.updateTodo(request));
+  return { ...rawResponse, headers: { ...rawResponse.headers, "Content-Type": [contentType] } };
+};
+
+// A client
+const call = async (transportation: Wirespec.Transportation, request: UpdateTodo.Request) => {
+  const { contentType, serialization } = resolver.writeRequest();
+  const rawRequest = UpdateTodo.toRawRequest(serialization, request);
+  const rawResponse = await transportation.transport({
+    ...rawRequest,
+    headers: { ...rawRequest.headers, "Content-Type": [contentType] },
+  });
+  return UpdateTodo.fromRawResponse(resolver.readResponse(rawResponse).serialization, rawResponse);
+};
+```
+
+`xmlSerialization` stands for a `Serialization` of your own, the type the package exports. To choose by something else, such as a query
+parameter, implement `SerializationResolver`: each function gets the raw message, with its headers and its body. The
+[MSW and fetch](../getting-started/frontend.mdx#more-content-types) helpers take a resolver and do the above for you.
+
 ## Generator
 
 For every type, refined type, enum and union, a generator builds a value with a `Wirespec.Generator`. It passes the

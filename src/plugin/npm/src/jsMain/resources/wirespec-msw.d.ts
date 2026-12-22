@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'msw'
-import type { Serialization } from './wirespec-serialization'
+import type { Serialization, SerializationResolver } from './wirespec-serialization'
 
 // Mirrors the generated `Wirespec.RawRequest` / `RawResponse` so generated endpoint `api`
 // objects are assignable to WirespecMswEndpoint (the method union must match exactly).
@@ -36,8 +36,13 @@ export type WirespecMswEndpoint<Req, Res> = {
 export type WirespecMswOptions = {
     /** Host or path prefix prepended to the contract path, e.g. "https://api.example.com" or "/api". */
     baseUrl?: string
-    /** Override the serialization used to (de)serialize requests/responses. */
+    /** Override the serialization used to (de)serialize requests/responses, as JSON. */
     serialization?: Serialization
+    /**
+     * Choose the serialization of each message instead: the request by its `Content-Type`, the response by the
+     * `Accept` of the request. Takes precedence over `serialization`.
+     */
+    serializationResolver?: SerializationResolver
 }
 
 /**

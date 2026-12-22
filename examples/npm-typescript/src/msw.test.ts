@@ -1,6 +1,11 @@
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { wirespec } from "@flock/wirespec/msw";
+import {
+  contentTypeSerializationResolver,
+  type Serialization,
+  wirespecSerialization,
+} from "@flock/wirespec/serialization";
 import { GetTodos } from "./gen/endpoint";
 import { server, todo } from "./msw";
 
@@ -66,6 +71,44 @@ test("baseUrl option matches requests under an absolute origin", async () => {
     const res = await fetch("https://api.example.com/api/todos");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual([]);
+  } finally {
+    scoped.close();
+  }
+});
+
+test("serializationResolver reads and writes each message in its content type", async () => {
+  const reverse = (text: string) => text.split("").reverse().join("");
+  // JSON written backwards: a content type that is not JSON.
+  const reversed: Serialization = {
+    ...wirespecSerialization,
+    serializeBody: (t) =>
+      new TextEncoder().encode(reverse(JSON.stringify(t))),
+    deserializeBody: (raw) => JSON.parse(reverse(new TextDecoder().decode(raw))),
+  };
+  const scoped = setupServer(
+    wirespec(
+      GetTodos.api,
+      async () => GetTodos.response200({ xTotal: 1, body: [todo] }),
+      {
+        baseUrl: "https://reversed.example.com",
+        serializationResolver: contentTypeSerializationResolver(
+          { contentType: "application/json", serialization: wirespecSerialization },
+          { contentType: "application/vnd.reversed", serialization: reversed },
+        ),
+      },
+    ),
+  );
+  scoped.listen({ onUnhandledRequest: "error" });
+  try {
+    const res = await fetch("https://reversed.example.com/api/todos", {
+      headers: { Accept: "application/vnd.reversed" },
+    });
+    expect(res.headers.get("Content-Type")).toBe("application/vnd.reversed");
+    expect(JSON.parse(reverse(await res.text()))).toEqual([todo]);
+
+    const json = await fetch("https://reversed.example.com/api/todos");
+    expect(json.headers.get("Content-Type")).toBe("application/json");
+    expect(await json.json()).toEqual([todo]);
   } finally {
     scoped.close();
   }
