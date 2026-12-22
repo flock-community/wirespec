@@ -3,9 +3,11 @@ package community.flock.wirespec.integration.spring.kotlin.client
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.delete
+import com.github.tomakehurst.wiremock.client.WireMock.equalTo
 import com.github.tomakehurst.wiremock.client.WireMock.jsonResponse
 import com.github.tomakehurst.wiremock.client.WireMock.okJson
 import com.github.tomakehurst.wiremock.client.WireMock.post
+import com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import community.flock.wirespec.integration.jackson.v3.kotlin.WirespecSerialization
@@ -13,6 +15,9 @@ import community.flock.wirespec.integration.spring.kotlin.generated.endpoint.Del
 import community.flock.wirespec.integration.spring.kotlin.generated.endpoint.RequestParrot
 import community.flock.wirespec.integration.spring.kotlin.generated.model.Error
 import community.flock.wirespec.integration.spring.kotlin.generated.model.RequestBodyParrot
+import community.flock.wirespec.kotlin.Wirespec
+import community.flock.wirespec.kotlin.serde.ContentSerialization
+import community.flock.wirespec.kotlin.serde.ContentTypeSerializationResolver
 import kotlinx.coroutines.runBlocking
 import org.springframework.web.reactive.function.client.ClientResponse
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction
@@ -20,6 +25,7 @@ import org.springframework.web.reactive.function.client.WebClient
 import reactor.core.publisher.Mono
 import tools.jackson.module.kotlin.jsonMapper
 import tools.jackson.module.kotlin.kotlinModule
+import kotlin.reflect.KType
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -106,5 +112,41 @@ class WirespecWebClientTest {
         )
 
         assertEquals(RequestParrot.Response500(Error(code = 500, description = "boom")), response)
+    }
+
+    @Test
+    fun `writes a request with the first serialization and reads a response by its content type`(): Unit = runBlocking {
+        server.stubFor(
+            post(urlPathEqualTo("/api/parrot")).willReturn(
+                aResponse().withStatus(200).withHeader("Content-Type", "application/vnd.reversed").withBody("""{"number":2,"string":"reversed"}""".reversed()),
+            ),
+        )
+        val json = WirespecSerialization(jsonMapper { addModule(kotlinModule()) })
+        val resolvingClient = WirespecWebClient(
+            client = WebClient.create(server.baseUrl()),
+            serializationResolver = ContentTypeSerializationResolver(
+                ContentSerialization("application/json", json),
+                ContentSerialization("application/vnd.reversed", ReversedSerialization(json)),
+            ),
+        )
+
+        val response = resolvingClient.send<RequestParrot.Request, RequestParrot.Response<*>>(
+            RequestParrot.Request(
+                queryParam = null,
+                RanDoMQueRY = null,
+                xRequestID = null,
+                RanDoMHeADer = null,
+                body = RequestBodyParrot(number = 1, string = "test"),
+            ),
+        )
+
+        assertEquals(RequestBodyParrot(number = 2, string = "reversed"), (response as RequestParrot.Response200).body)
+        server.verify(postRequestedFor(urlPathEqualTo("/api/parrot")).withHeader("Content-Type", equalTo("application/json")))
+    }
+
+    /** JSON written backwards: a content type no codec of Spring knows. */
+    private class ReversedSerialization(private val json: Wirespec.Serialization) : Wirespec.Serialization by json {
+        override fun <T : Any> serializeBody(t: T, type: KType): ByteArray = json.serializeBody(t, type).reversedArray()
+        override fun <T : Any> deserializeBody(raw: ByteArray, type: KType): T = json.deserializeBody(raw.reversedArray(), type)
     }
 }

@@ -1,5 +1,12 @@
-export async function wirespecFetch(req, handler) {
-    const contentHeader = req.body ? { 'Content-Type': 'application/json' } : {};
+import { wirespecSerializationResolver } from './wirespec-serialization.mjs';
+
+// A body gets the content type the resolver writes requests in, unless the contract declares one.
+const contentHeader = (req, serializationResolver) =>
+    req.body && !Object.keys(req.headers ?? {}).some((key) => key.toLowerCase() === 'content-type')
+        ? { 'Content-Type': serializationResolver.writeRequest().contentType }
+        : {};
+
+export async function wirespecFetch(req, handler, serializationResolver = wirespecSerializationResolver) {
     const body = req.body !== undefined ? req.body : undefined;
     const query = Object.entries(req.queries)
         .filter(([_, value]) => value !== undefined)
@@ -17,7 +24,7 @@ export async function wirespecFetch(req, handler) {
         .map(segment => encodeURIComponent(segment))
         .join('/')
     const url = `/${path}${query ? `?${query}` : ''}`;
-    const init = {method: req.method, body, headers: {...req.headers, ...contentHeader}}
+    const init = {method: req.method, body, headers: {...req.headers, ...contentHeader(req, serializationResolver)}}
     const res = handler ? await handler(url, init) : await fetch(url, init)
     const contentType = res.headers.get('Content-Type');
     const contentLength = res.headers.get('Content-Length');
@@ -32,8 +39,7 @@ export async function wirespecFetch(req, handler) {
 
 }
 
-export async function wirespecFetchIr(req, handler) {
-    const contentHeader = req.body ? { 'Content-Type': 'application/json' } : {};
+export async function wirespecFetchIr(req, handler, serializationResolver = wirespecSerializationResolver) {
     const query = Object.entries(req.queries)
         .filter(([, value]) => value !== undefined)
         .flatMap(([key, values]) =>
@@ -45,7 +51,7 @@ export async function wirespecFetchIr(req, handler) {
         .map(segment => encodeURIComponent(segment))
         .join('/')
     const url = `/${path}${query ? `?${query}` : ''}`;
-    const init = {method: req.method, body: req.body, headers: {...req.headers, ...contentHeader}}
+    const init = {method: req.method, body: req.body, headers: {...req.headers, ...contentHeader(req, serializationResolver)}}
     const res = handler ? await handler(url, init) : await fetch(url, init)
     const headers = [...res.headers.entries()]
         .reduce((acc, [key, value]) => ({...acc, [key]: [value]}), {});

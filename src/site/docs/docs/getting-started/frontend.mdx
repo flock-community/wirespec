@@ -130,6 +130,28 @@ Start the worker with `await worker.start()` before your app renders, as describ
 [MSW browser integration](https://mswjs.io/docs/integrations/browser). In tests, use `setupServer` from `msw/node`
 with the same handlers.
 
+## More content types
+
+Every body is JSON by default. To mock an API that serves more content types, pass a `serializationResolver` to
+`wirespec(...)`. `contentTypeSerializationResolver` takes the serializations, each with the content type it reads and
+writes, and resolves by the headers: the handler reads a request by its `Content-Type`, and writes the response in the
+type the `Accept` header of the request prefers, with that `Content-Type`. The first serialization is the default, for
+every message whose headers name no type of the others:
+
+```typescript
+import { contentTypeSerializationResolver, wirespecSerialization } from "@flock/wirespec/serialization";
+
+const serializationResolver = contentTypeSerializationResolver(
+  { contentType: "application/json", serialization: wirespecSerialization },
+  { contentType: "application/xml", serialization: xmlSerialization },
+);
+
+wirespec(GetTodo.api, resolver, { baseUrl: "https://api.example.com", serializationResolver });
+```
+
+`xmlSerialization` stands for a `Serialization` of your own. `wirespecFetchIr` takes the resolver as its third argument
+and sends a body with the content type of the first serialization, unless the request declares a `Content-Type`.
+
 ## Next steps
 
 - [TypeScript emitter](../emitters/emitters-typescript.mdx): everything that is generated, including the generators

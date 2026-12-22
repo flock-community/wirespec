@@ -8,6 +8,9 @@ import community.flock.wirespec.integration.wiremock.kotlin.generated.endpoint.G
 import community.flock.wirespec.integration.wiremock.kotlin.generated.endpoint.GetTodos
 import community.flock.wirespec.integration.wiremock.kotlin.generated.model.Error
 import community.flock.wirespec.integration.wiremock.kotlin.generated.model.TodoDto
+import community.flock.wirespec.kotlin.Wirespec
+import community.flock.wirespec.kotlin.serde.ContentSerialization
+import community.flock.wirespec.kotlin.serde.ContentTypeSerializationResolver
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -15,6 +18,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import kotlin.reflect.KType
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -80,8 +84,38 @@ class StubForTest {
         assertTrue(!pattern.match("/api/users/abc").isExactMatch)
     }
 
-    private fun get(path: String): HttpResponse<String> {
-        val request = HttpRequest.newBuilder().uri(URI.create("${server.baseUrl()}$path")).GET().build()
+    @Test
+    fun `stubs a response per content type, chosen by the accept header of the request`() {
+        val json = WirespecSerialization(ObjectMapper())
+        val resolver = ContentTypeSerializationResolver(
+            ContentSerialization("application/json", json),
+            ContentSerialization("application/vnd.reversed", ReversedSerialization(json)),
+        )
+        val todo = TodoDto(id = "abc", name = "Walk dog", done = true)
+        val body = """{"id":"abc","name":"Walk dog","done":true}"""
+
+        wirespec(GetTodoById.api).willReturnPerContentType(GetTodoById.Response200(todo), resolver).forEach(server::stubFor)
+
+        val reversed = get("/api/todos/abc", "Accept" to "application/vnd.reversed")
+        assertEquals(body.reversed(), reversed.body())
+        assertEquals("application/vnd.reversed", reversed.headers().firstValue("Content-Type").orElse(null))
+
+        val default = get("/api/todos/abc")
+        assertEquals(body, default.body())
+        assertEquals("application/json", default.headers().firstValue("Content-Type").orElse(null))
+    }
+
+    private fun get(path: String, vararg headers: Pair<String, String>): HttpResponse<String> {
+        val request = HttpRequest.newBuilder().uri(URI.create("${server.baseUrl()}$path"))
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .GET()
+            .build()
         return client.send(request, HttpResponse.BodyHandlers.ofString())
+    }
+
+    /** JSON written backwards: a content type that is not JSON. */
+    private class ReversedSerialization(private val json: Wirespec.Serialization) : Wirespec.Serialization by json {
+        override fun <T : Any> serializeBody(t: T, type: KType): ByteArray = json.serializeBody(t, type).reversedArray()
+        override fun <T : Any> deserializeBody(raw: ByteArray, type: KType): T = json.deserializeBody(raw.reversedArray(), type)
     }
 }

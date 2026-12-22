@@ -187,6 +187,74 @@ The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, so 
 such as tokio. An `async fn` implements them, as long as what it holds across an `.await` is `Send`: hold an `Arc`, not
 an `Rc`. On wasm, wrap the futures of the platform in [`SendWrapper`](https://crates.io/crates/send_wrapper).
 
+## Serialization per content type
+
+The conversion functions read and write every message with the serialization they are given, and leave the
+`Content-Type` and `Accept` headers alone: the content type is not part of the contract. To serve more content types,
+such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
+it. The serialization traits have generic methods, so they are not object safe: a resolver
+can't hand out a `&dyn Serialization`. It hands out one type instead, an enum with a variant per content type that
+implements `Serialization` by matching on the variant. Paths and parameters are text in every content type, so only
+the body differs:
+
+```rust
+enum Format {
+    Json(Json),
+    Xml(Xml),
+}
+
+impl BodySerializer for Format {
+    fn serialize_body<T: 'static>(&self, t: &T, r#type: TypeId) -> Vec<u8> {
+        match self {
+            Format::Json(json) => json.serialize_body(t, r#type),
+            Format::Xml(xml) => xml.serialize_body(t, r#type),
+        }
+    }
+}
+
+// BodyDeserializer the same way, the path and parameter traits as text, and then:
+impl Serializer for Format {}
+impl Deserializer for Format {}
+impl Serialization for Format {}
+```
+
+A resolver chooses the variant from the raw request or response, with a function for each side of a call. Each
+returns the serialization with the content type it reads and writes:
+
+```rust
+pub trait SerializationResolver {
+    type Serialization: Serialization;
+
+    fn write_request(&self) -> ContentSerialization<'_, Self::Serialization>;
+    fn read_request(&self, request: &RawRequest) -> ContentSerialization<'_, Self::Serialization>;
+    fn write_response(&self, request: &RawRequest) -> ContentSerialization<'_, Self::Serialization>;
+    fn read_response(&self, response: &RawResponse) -> ContentSerialization<'_, Self::Serialization>;
+}
+```
+
+The [Petstore example](https://github.com/flock-community/wirespec/tree/master/examples/rust-petstore) has a
+`ContentTypeSerializationResolver` in `src/resolver.rs`, with only the standard library: copy it into your project. It
+matches a `Content-Type` without its parameters, and picks the type the `Accept` header prefers by its quality values.
+The first serialization is the default: a client writes with it, and it reads and writes every message whose headers
+name no type of the others. A server uses it like this:
+
+```rust
+let resolver = ContentTypeSerializationResolver::new(("application/json", Format::Json(Json)))
+    .with("application/xml", Format::Xml(Xml));
+
+let read = resolver.read_request(&raw_request);
+let request = UpdateTodo::from_raw_request(read.serialization, raw_request.clone())?;
+let response = handler.update_todo(request).await;
+let write = resolver.write_response(&raw_request);
+let mut raw_response = UpdateTodo::to_raw_response(write.serialization, response);
+raw_response.headers.insert(String::from("Content-Type"), vec![write.content_type.to_string()]);
+```
+
+The generated `Client` writes and reads with the one serialization it holds. To call an API in more content types,
+convert with the endpoint functions yourself: write the request with the serialization of `write_request`, send it with
+a `Transportation`, and read the response with the serialization of `read_response`. To choose by something else, such as a query parameter, write a resolver of your own: each function gets the raw
+message, with its headers and its body.
+
 ## Generator
 
 For every type, refined type, enum and union, the emitter also writes a generator that builds an instance with values
