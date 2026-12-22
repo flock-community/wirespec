@@ -119,7 +119,102 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ```
 
-## Serializing bodies
+## The library
+
+The `wirespec-serde` crate holds the code that every project would otherwise write on top of the generated models: the
+shared types of `wirespec.rs`, `Json`, and a resolver that chooses the serialization by content type. It is not on
+crates.io yet, so depend on the repository, with the tag of the Wirespec version you generate with:
+
+```toml title="Cargo.toml"
+wirespec-serde = { git = "https://github.com/flock-community/wirespec", tag = "<version>" }
+```
+
+Generate with `--shared -e RustSerde` as above. Then declare the generated modules yourself, next to the
+`src/generated` directory, instead of with `pub mod generated;`. The generated code then uses the types of the library.
+The generated `mod.rs` and `wirespec.rs` are no longer part of your crate:
+
+```rust title="src/lib.rs"
+#[allow(warnings)]
+#[rustfmt::skip]
+pub mod generated {
+    pub mod client;
+    pub mod endpoint;
+    pub mod model;
+    pub use wirespec_serde::wirespec;
+}
+```
+
+Declare `channel`, `rpc` and `generator` here too when you use them. With only JSON, pass `Json` wherever the generated
+code takes a serialization, such as `Client { serialization: Json, transportation }`. An error names the field that
+could not be read: `Cannot deserialize: tags[1]: invalid type: ...`.
+
+### Content types
+
+`ContentTypeSerializationResolver` chooses the serialization of each message, with the four functions of
+`SerializationResolver`:
+
+- `read_request` and `read_response` go by the `Content-Type` of the message, without its parameters;
+- `write_response` goes by the `Accept` header of the request, with its quality values;
+- `write_request` returns the first serialization. That is also the one for a message whose headers name no type of the
+  others.
+
+A server uses it like this:
+
+```rust
+let resolver = ContentTypeSerializationResolver::new(("application/json", Json));
+
+let read = resolver.read_request(&raw_request);
+let request = UpdateTodo::from_raw_request(read.serialization, raw_request.clone())?;
+let response = handler.update_todo(request).await;
+let write = resolver.write_response(&raw_request);
+let raw_response = write.label(UpdateTodo::to_raw_response(write.serialization, response));
+```
+
+`label` adds the `Content-Type`, unless the contract declares that header or the response has no body.
+
+To serve a second format, implement `Format` for an enum with a variant per format, and add it to the resolver. Only the
+body differs per format: paths and parameters are text in all of them.
+
+```rust
+enum AppFormat { Json, Xml }
+
+impl Format for AppFormat {
+    fn write<T: serde::Serialize>(&self, body: &T) -> Vec<u8> {
+        match self {
+            AppFormat::Json => Json.write(body),
+            AppFormat::Xml => write_xml(body),
+        }
+    }
+    fn read<T: serde::de::DeserializeOwned>(&self, raw: &[u8]) -> Result<T, WirespecError> {
+        match self {
+            AppFormat::Json => Json.read(raw),
+            AppFormat::Xml => read_xml(raw),
+        }
+    }
+}
+
+let resolver = ContentTypeSerializationResolver::new(("application/json", AppFormat::Json))
+    .with("application/xml", AppFormat::Xml);
+```
+
+### Bytes
+
+A body of type `Bytes` is sent and received as it is, whatever the content type: an uploaded `.json` file is not parsed.
+An absent `Bytes?` is an empty body.
+So an endpoint can answer with `Bytes` for a 200 and with a JSON error for a 404. The resolver does not see which of the
+two it is, so declare the `Content-Type` header on the response with `Bytes`. Without it, `label` gives the bytes the
+content type of the serialization:
+
+```wirespec
+endpoint DownloadFile GET /files/{name: String} -> {
+  200 -> Bytes #{`Content-Type`: String}
+  404 -> Problem
+}
+```
+
+A query parameter or header of type `Bytes` is text, so it only keeps bytes that are valid UTF-8.
+
+## Serializing bodies without the library
 
 With the serde bound, the body serialization is the same for every model:
 

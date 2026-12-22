@@ -55,7 +55,12 @@ wirespec convert OpenAPIV2 -i petstore.json -o src/generated -l Rust -p '' --sha
 
 It also compiles `tests/wire.ws`, a small Wirespec contract for the tests in `tests/wire.rs`, into `tests/generated`.
 
-`src/generated` and `tests/generated` are not committed. Run `gen.sh` again after changing the Rust emitter.
+`tests/content_types.ws` is compiled with the RustSerde extension, into `tests/generated_serde`. The test
+`tests/content_types.rs` serves it in two content types with the
+[`wirespec-serde`](https://wirespec.io/docs/integration/rust-serde#the-library) library, which also has the `Json` this
+example writes by hand.
+
+`src/generated`, `tests/generated` and `tests/generated_serde` are not committed. Run `gen.sh` again after changing the Rust emitter.
 
 ## Project layout
 

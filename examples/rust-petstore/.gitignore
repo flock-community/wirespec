@@ -2,3 +2,4 @@
 /src/generated
 /src/gen
 /tests/generated
+/tests/generated_serde

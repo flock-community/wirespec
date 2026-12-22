@@ -326,6 +326,9 @@ jobs:
           path: src/plugin/npm/build/dist/js/productionLibrary
       - name: Run ${{ matrix.name }} example
         run: ./gradlew :examples:build-${{ matrix.name }}
+      - name: Test the wirespec-serde crate
+        if: matrix.name == 'rust-petstore'
+        run: cargo test --manifest-path src/integration/rust-serde/crate/Cargo.toml
 
   success:
 

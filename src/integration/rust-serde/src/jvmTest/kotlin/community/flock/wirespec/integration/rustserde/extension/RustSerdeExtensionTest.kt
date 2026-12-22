@@ -13,8 +13,11 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.utils.NoLogger
 import community.flock.wirespec.compiler.utils.noLogger
 import community.flock.wirespec.emitters.rust.RustEmitter
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.io.File
 import kotlin.test.Test
 
 class RustSerdeExtensionTest {
@@ -103,6 +106,13 @@ class RustSerdeExtensionTest {
             it shouldContain "fn deserialize_body<T: serde::de::DeserializeOwned + 'static>(&self, raw: &[u8], r#type: TypeId) -> Result<T, WirespecError>;"
             it shouldContain "pub fn write_body_param<T: serde::Serialize + 'static>("
             it shouldContain "pub fn read_body_params<T: serde::de::DeserializeOwned + 'static>("
+        }
+    }
+
+    @Test
+    fun `The wirespec-serde crate has the shared module the extension generates`() {
+        withClue("Copy the generated wirespec.rs to crate/src/wirespec.rs") {
+            File("crate/src/wirespec.rs").readText() shouldBe file("wirespec")
         }
     }
 

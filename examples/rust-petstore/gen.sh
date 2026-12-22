@@ -34,3 +34,11 @@ fi
   -l Rust \
   -p '' \
   --shared
+
+"$CLI_KEXE" compile \
+  -i "$SCRIPT_DIR/tests/content_types.ws" \
+  -o "$SCRIPT_DIR/tests/generated_serde" \
+  -l Rust \
+  -p '' \
+  --shared \
+  -e RustSerde
