@@ -13,9 +13,10 @@ wirespec:
 # Rust Emitter
 
 The Rust emitter generates structs, enums, modules and traits. Besides the standard library, it uses the
-[`regex`](https://crates.io/crates/regex) crate to validate refined types. The traits declare `async fn`, which needs
-Rust 1.75 or newer. This page shows the code it generates for the [Todo example](./emitters.mdx#the-example). The Rust
-emitter does not support [default values](#default-values) yet, so the example is compiled with `--ignore-defaults`:
+[`regex`](https://crates.io/crates/regex) crate to validate refined types. `Handler`, `Call`, `Transportation` and an
+RPC `Service` return `impl Future + Send`, which needs Rust 1.75 or newer. This page shows the code it generates for the
+[Todo example](./emitters.mdx#the-example). The Rust emitter does not support [default values](#default-values) yet, so
+the example is compiled with `--ignore-defaults`:
 
 ```shell wirespec command
 ```
@@ -179,6 +180,12 @@ the whole API:
 
 ```rust wirespec file=todo/client.rs
 ```
+
+## Send futures
+
+The futures of `Handler`, `Call`, `Service` and `Transportation` are `Send`, so they run on a multi-threaded runtime
+such as tokio. An `async fn` implements them, as long as what it holds across an `.await` is `Send`: hold an `Arc`, not
+an `Rc`. On wasm, wrap the futures of the platform in [`SendWrapper`](https://crates.io/crates/send_wrapper).
 
 ## Serialization per content type
 

@@ -83,8 +83,10 @@ Each endpoint gets its own module. Take `endpoint/get_pet_by_id.rs` as an exampl
 - `Request` holds the typed path, queries, headers and body.
 - `Response` is an enum with one variant per status code: `Response200(Response200)`, `Response400(..)` and
   `Response404(..)`.
-- `GetPetById::Handler` is the trait the server implements: `async fn get_pet_by_id(&self, request: Request) -> Response`.
-- `GetPetById::Call` is the trait the client offers: `async fn get_pet_by_id(&self, pet_id: i64) -> Response`.
+- `GetPetById::Handler` is the trait the server implements:
+  `fn get_pet_by_id(&self, request: Request) -> impl Future<Output = Response> + Send`.
+- `GetPetById::Call` is the trait the client offers:
+  `fn get_pet_by_id(&self, pet_id: i64) -> impl Future<Output = Result<Response, WirespecError>> + Send`.
 - `GetPetById::to_raw_request`, `from_raw_request`, `to_raw_response` and `from_raw_response` convert between the typed
   request or response and a `RawRequest` or `RawResponse`. Each one takes a `Serializer` or `Deserializer`.
 - `GetPetById::Api` gives the path template, `/pet/{petId}`, and the method, `GET`.
@@ -143,7 +145,7 @@ code joins and splits a list such as `status=available&status=sold`.
 ### Transportation: `src/transportation.rs`
 
 `Transportation` has a single method,
-`async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>`. `Http`
+`fn transport(&self, request: &RawRequest) -> impl Future<Output = Result<RawResponse, WirespecError>> + Send`. `Http`
 implements it with `reqwest`:
 
 1. It appends the path segments to the base URL. The generated code percent-encoded them already.
@@ -197,9 +199,6 @@ impl get_pet_by_id::GetPetById::Handler for PetStore {
    with, and returns it as an actix-web response with the content type of that serialization.
 
 To serve another endpoint, implement its `Handler` for `PetStore` and add a `route!` line to `configure`.
-
-The generated traits use `async fn`, so their futures are not `Send`. That works with actix-web because it runs each
-worker on a single thread. Frameworks that require `Send` handlers, such as axum, need extra work.
 
 ### Content types: `src/resolver.rs`
 

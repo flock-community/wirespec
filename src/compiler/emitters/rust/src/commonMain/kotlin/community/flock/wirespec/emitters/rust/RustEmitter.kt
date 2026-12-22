@@ -236,6 +236,7 @@ public open class RustEmitter(
             apply(fixConstructorCalls())
         }
         .withErrorsReturned()
+        .withSendFutures()
         .injectResponseFromImpls()
         .injectApiStruct(endpoint)
         .sanitizeNames(sanitizationConfig)
@@ -246,7 +247,7 @@ public open class RustEmitter(
         .withSelfReceivers()
         .withImports(channel.importReferences().toImports("super::super::model::"))
 
-    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().let { file ->
+    override fun emit(rpc: Rpc): File = rpc.convert().sanitizeNames(sanitizationConfig).withSelfReceivers().withSendFutures().let { file ->
         file.copy(
             elements = rpc.importReferences().toImports("super::super::model::") + file.elements.map { element ->
                 if (element is Namespace) element.copy(elements = element.elements.withStructDerives()) else element
@@ -263,7 +264,7 @@ public open class RustEmitter(
                 pub serialization: &'a S,
                 pub transportation: &'a T,
             }
-            impl<'a, S: Serialization, T: Transportation> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
+            impl<'a, S: Serialization + Sync, T: Transportation + Sync> $namespace::Call for ${endpoint.clientName}<'a, S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     let request = $module::Request::new($args);
                     let raw_request = $namespace::to_raw_request(self.serialization, request);
@@ -293,7 +294,7 @@ public open class RustEmitter(
             val module = endpoint.identifier.value.toSnakeCase()
             val (params, args) = endpoint.clientParameters()
             """
-            impl<S: Serialization, T: Transportation> $module::${endpoint.identifier.value}::Call for Client<S, T> {
+            impl<S: Serialization + Sync, T: Transportation + Sync> $module::${endpoint.identifier.value}::Call for Client<S, T> {
                 async fn $module(&self$params) -> Result<$module::Response, WirespecError> {
                     ${endpoint.clientName} { serialization: &self.serialization, transportation: &self.transportation }
                         .$module($args).await
@@ -441,7 +442,7 @@ private val sharedTraits: Map<String, RawElement> = mapOf(
     """,
     "Transportation" to """
         pub trait Transportation {
-            async fn transport(&self, request: &RawRequest) -> Result<RawResponse, WirespecError>;
+            fn transport(&self, request: &RawRequest) -> impl std::future::Future<Output = Result<RawResponse, WirespecError>> + Send;
         }
     """,
 ).mapValues { (_, code) -> RawElement(code.trimIndent()) }

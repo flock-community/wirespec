@@ -31,7 +31,7 @@ pub mod GetUser {
         pub value: String,
     }
     pub trait Service {
-        async fn get_user(&self, id: &str) -> Response;
+        fn get_user(&self, id: &str) -> impl std::future::Future<Output = Response> + Send;
     }
 }
 
@@ -41,7 +41,7 @@ use regex;
 pub mod Ping {
     use super::*;
     pub trait Service {
-        async fn ping(&self) -> String;
+        fn ping(&self) -> impl std::future::Future<Output = String> + Send;
     }
 }
 
