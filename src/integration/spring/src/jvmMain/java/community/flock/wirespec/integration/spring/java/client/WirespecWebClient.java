@@ -2,6 +2,9 @@ package community.flock.wirespec.integration.spring.java.client;
 
 import community.flock.wirespec.java.Wirespec;
 import community.flock.wirespec.java.Wirespec.Serialization;
+import community.flock.wirespec.java.serde.ContentSerialization;
+import community.flock.wirespec.java.serde.ContentTypeSerializationResolver;
+import community.flock.wirespec.java.serde.SerializationResolver;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -21,13 +24,20 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class WirespecWebClient {
     private final WebClient client;
-    private final Serialization wirespecSerde;
+    private final SerializationResolver serializationResolver;
     private final Map<Class<?>, Method> toRequestCache = new ConcurrentHashMap<>();
     private final Map<Class<?>, Method> fromResponseCache = new ConcurrentHashMap<>();
 
-    public WirespecWebClient(WebClient client, Serialization wirespecSerde) {
+    public WirespecWebClient(WebClient client, SerializationResolver serializationResolver) {
         this.client = client;
-        this.wirespecSerde = wirespecSerde;
+        this.serializationResolver = serializationResolver;
+    }
+
+    /**
+     * Reads and writes every body with the serialization, as JSON.
+     */
+    public WirespecWebClient(WebClient client, Serialization wirespecSerde) {
+        this(client, new ContentTypeSerializationResolver(new ContentSerialization(MediaType.APPLICATION_JSON_VALUE, wirespecSerde)));
     }
 
     @SuppressWarnings("unchecked")
@@ -41,11 +51,12 @@ public class WirespecWebClient {
             Method fromResponse = fromResponseCache.computeIfAbsent(declaringClass, cls ->
                     findStaticMethod(cls, "fromRawResponse", "fromResponse"));
 
-            Wirespec.RawRequest rawRequest = (Wirespec.RawRequest) toRequest.invoke(null, wirespecSerde, request);
-            return executeRequest(rawRequest, client)
+            ContentSerialization contentSerialization = serializationResolver.writeRequest();
+            Wirespec.RawRequest rawRequest = (Wirespec.RawRequest) toRequest.invoke(null, contentSerialization.serialization(), request);
+            return executeRequest(rawRequest, contentSerialization.contentType(), client)
                     .thenApply(rawResponse -> {
                         try {
-                            return (Res) fromResponse.invoke(null, wirespecSerde, rawResponse);
+                            return (Res) fromResponse.invoke(null, serializationResolver.readResponse(rawResponse).serialization(), rawResponse);
                         } catch (Exception ex) {
                             throw new RuntimeException(ex);
                         }
@@ -73,7 +84,7 @@ public class WirespecWebClient {
                         .orElseThrow(() -> new IllegalStateException(names[0] + " method not found in " + endpointClass)));
     }
 
-    private CompletableFuture<Wirespec.RawResponse> executeRequest(Wirespec.RawRequest request, WebClient client) {
+    private CompletableFuture<Wirespec.RawResponse> executeRequest(Wirespec.RawRequest request, String contentType, WebClient client) {
         WebClient.RequestBodySpec spec = client.method(HttpMethod.valueOf(request.method()))
                 .uri(uriBuilder -> {
                     uriBuilder.path(String.join("/", request.path()));
@@ -84,16 +95,18 @@ public class WirespecWebClient {
                     });
                     return uriBuilder.build();
                 })
-                .headers(headers -> request.headers().forEach((key, value) -> {
-                    if (value != null && !value.isEmpty()) {
-                        headers.addAll(key, value);
+                .headers(headers -> {
+                    request.headers().forEach((key, value) -> {
+                        if (value != null && !value.isEmpty()) {
+                            headers.addAll(key, value);
+                        }
+                    });
+                    if (request.body().isPresent() && headers.getContentType() == null) {
+                        headers.setContentType(MediaType.parseMediaType(contentType));
                     }
-                }));
+                });
 
-        if (request.body().isPresent()) {
-            spec.contentType(MediaType.APPLICATION_JSON);
-            spec.bodyValue(request.body().get());
-        }
+        request.body().ifPresent(spec::bodyValue);
 
         return spec.exchangeToMono(response ->
                         response.bodyToMono(byte[].class)

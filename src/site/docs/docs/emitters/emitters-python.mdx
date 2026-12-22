@@ -128,6 +128,85 @@ sends it with a `Wirespec.Transportation` and converts the answer with `fromRawR
 ```python wirespec file=Client.py
 ```
 
+## Serialization per content type
+
+The conversion functions read and write every message with the serialization they are given, and leave the
+`Content-Type` and `Accept` headers alone: the content type is not part of the contract. To serve more content types,
+such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
+it. No library resolver exists for Python: a resolver of your own makes that choice, with a
+function for each side of a call. This one resolves by the headers. It matches a `Content-Type` without its parameters,
+and takes the first type of the `Accept` header that it serves. The first serialization is the default: a client writes
+with it, and it reads and writes every message whose headers name no type of the others.
+
+```python
+from dataclasses import dataclass, replace
+from typing import Any
+
+
+@dataclass
+class ContentSerialization:
+    content_type: str
+    serialization: Wirespec.Serialization
+
+
+class ContentTypeSerializationResolver:
+    def __init__(self, default: ContentSerialization, *others: ContentSerialization):
+        self.serializations = [default, *others]
+
+    def write_request(self) -> ContentSerialization:
+        """The serialization a client writes its requests with."""
+        return self.serializations[0]
+
+    def read_request(self, request: Wirespec.RawRequest) -> ContentSerialization:
+        return self._by_content_type(request.headers)
+
+    def write_response(self, request: Wirespec.RawRequest) -> ContentSerialization:
+        accepted = [media_type(it) for value in values(request.headers, "Accept") for it in value.split(",")]
+        return next((it for wanted in accepted for it in self.serializations if media_type(it.content_type) == wanted),
+                    self.serializations[0])
+
+    def read_response(self, response: Wirespec.RawResponse) -> ContentSerialization:
+        return self._by_content_type(response.headers)
+
+    def _by_content_type(self, headers: dict[str, list[str]]) -> ContentSerialization:
+        wanted = next((media_type(it) for it in values(headers, "Content-Type")), None)
+        return next((it for it in self.serializations if media_type(it.content_type) == wanted), self.serializations[0])
+
+
+def values(headers: dict[str, list[str]], name: str) -> list[str]:
+    return [value for key, values in headers.items() if key.lower() == name.lower() for value in values]
+
+
+def media_type(value: str) -> str:
+    return value.split(";")[0].strip().lower()
+
+
+resolver = ContentTypeSerializationResolver(
+    ContentSerialization("application/json", json_serialization),
+    ContentSerialization("application/xml", xml_serialization),
+)
+
+
+# A server
+async def serve(handler: UpdateTodo.Handler, raw_request: Wirespec.RawRequest) -> Wirespec.RawResponse:
+    request = UpdateTodo.fromRawRequest(resolver.read_request(raw_request).serialization, raw_request)
+    write = resolver.write_response(raw_request)
+    raw_response = UpdateTodo.toRawResponse(write.serialization, await handler.update_todo(request))
+    return replace(raw_response, headers={**raw_response.headers, "Content-Type": [write.content_type]})
+
+
+# A client
+async def call(transportation: Wirespec.Transportation, request: Request) -> Response[Any]:
+    write = resolver.write_request()
+    raw_request = UpdateTodo.toRawRequest(write.serialization, request)
+    raw_response = await transportation.transport(
+        replace(raw_request, headers={**raw_request.headers, "Content-Type": [write.content_type]}))
+    return UpdateTodo.fromRawResponse(resolver.read_response(raw_response).serialization, raw_response)
+```
+
+`json_serialization` and `xml_serialization` stand for `Wirespec.Serialization`s of your own. To choose by something else, such as a query parameter, write a resolver of your own: each function gets the raw
+message, with its headers and its body.
+
 ## Generator
 
 For every type, refined type, enum and union, a generator builds an instance with values from a `Wirespec.Generator`.

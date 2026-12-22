@@ -36,7 +36,7 @@ fi
   --shared
 
 "$CLI_KEXE" compile \
-  -i "$SCRIPT_DIR/tests/content_types.ws" \
+  -i "$SCRIPT_DIR/tests/library.ws" \
   -o "$SCRIPT_DIR/tests/generated_serde" \
   -l Rust \
   -p '' \

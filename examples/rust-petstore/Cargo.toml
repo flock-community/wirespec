@@ -14,6 +14,6 @@ actix-web = "4"
 tokio = { version = "1", features = ["macros", "rt"] }
 
 [dev-dependencies]
-# The integration library, used by tests/content_types.rs with models that derive serde.
+# The integration library, used by tests/library.rs with models that derive serde.
 serde = { version = "1", features = ["derive"] }
 wirespec-serde = { path = "../../src/integration/rust-serde/crate" }

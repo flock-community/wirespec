@@ -17,6 +17,8 @@ internal fun HttpServletRequest.extractPath(): List<String> = (pathInfo ?: servl
     .split("/")
     .filter { it.isNotEmpty() }
 
+internal fun HttpServletRequest.extractHeaders(): Map<String, List<String>> = headerNames.toList().associateWith { getHeaders(it).toList() }
+
 internal fun HttpServletRequest.extractQueries(): Map<String, List<String>> = extractQueries(queryString)
 
 internal fun extractQueries(queryString: String?): Map<String, List<String>> = queryString

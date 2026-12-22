@@ -2,7 +2,7 @@ package community.flock.wirespec.integration.spring.java.configuration;
 
 import community.flock.wirespec.integration.spring.java.client.WirespecWebClient;
 import community.flock.wirespec.integration.spring.shared.WebClientConfigurationProperties;
-import community.flock.wirespec.java.Wirespec;
+import community.flock.wirespec.java.serde.SerializationResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -20,11 +20,11 @@ import org.springframework.web.reactive.function.client.WebClient;
 @ConditionalOnMissingBean(WirespecWebClient.class)
 @EnableConfigurationProperties(WebClientConfigurationProperties.class)
 public class WirespecWebClientConfiguration {
-    private final Wirespec.Serialization serialization;
+    private final SerializationResolver serializationResolver;
     private final Logger log = LoggerFactory.getLogger(this.getClass());
 
-    public WirespecWebClientConfiguration(Wirespec.Serialization serialization) {
-        this.serialization = serialization;
+    public WirespecWebClientConfiguration(SerializationResolver serializationResolver) {
+        this.serializationResolver = serializationResolver;
     }
 
     @Bean("wirespecSpringWebClient")
@@ -46,6 +46,6 @@ public class WirespecWebClientConfiguration {
         @Qualifier("wirespecSpringWebClient") WebClient webClient
     ) {
         log.debug("Initializing WirespecWebclient for Wirespec, wrapping a Spring WebClient");
-        return new WirespecWebClient(webClient, serialization);
+        return new WirespecWebClient(webClient, serializationResolver);
     }
 }

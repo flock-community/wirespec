@@ -345,6 +345,61 @@ are processed case-insensitively, so you can access them reliably regardless of 
 
 :::
 
+## Serialization per content type
+
+By default the integration reads and writes every body as JSON. To serve more content types, such as XML next to
+JSON, declare a `SerializationResolver` bean with `@Primary`. The generated code stays the same: the integration asks
+the resolver which serialization to give it for each message.
+
+`ContentTypeSerializationResolver` resolves by the headers of the message, among the serializations you give it, each
+with the content type it reads and writes:
+
+- a controller reads a request by its `Content-Type`;
+- a controller writes its response in the type the `Accept` header of the request prefers, with that `Content-Type`;
+- the WebClient writes a request with the first serialization, and reads a response by its `Content-Type`.
+
+The first serialization is the default: it reads and writes every message whose headers name no type of the others, so
+a request that accepts only a type you don't serve still gets an answer, in the first type, rather than a `406`.
+
+<Tabs groupId="language">
+    <TabItem value="java" label="Java">
+        ```java
+        @Configuration
+        public class SerializationConfig {
+
+            @Bean
+            @Primary
+            public SerializationResolver serializationResolver(Wirespec.Serialization json) {
+                return new ContentTypeSerializationResolver(
+                    new ContentSerialization("application/json", json),
+                    new ContentSerialization("application/xml", new XmlSerialization())
+                );
+            }
+        }
+        ```
+    </TabItem>
+    <TabItem value="kotlin" label="Kotlin">
+        ```kotlin
+        @Configuration
+        class SerializationConfig {
+
+            @Bean
+            @Primary
+            fun serializationResolver(json: Wirespec.Serialization): SerializationResolver = ContentTypeSerializationResolver(
+                ContentSerialization("application/json", json),
+                ContentSerialization("application/xml", XmlSerialization()),
+            )
+        }
+        ```
+    </TabItem>
+</Tabs>
+
+`XmlSerialization` stands for a `Wirespec.Serialization` of your own. To choose by something else, implement
+`SerializationResolver`: each of its functions gets the raw request or response, with its headers and body.
+
+The contract stays free of content types. When an endpoint declares a `Content-Type` header, the value it carries is
+sent as it is.
+
 ## Handling Multipart Requests
 
 Wirespec supports `multipart/form-data` requests by defining a type that represents the form fields. Binary data (files) should be defined using the `Bytes` type.
@@ -402,7 +457,7 @@ The generated `WirespecNativeHints` class:
 No additional configuration is required — the hints are generated and wired up as part of the normal compilation step.
 
 Additionally, the `spring-jvm` library includes a `WirespecNativeConfiguration` that registers core Wirespec types
-(`RawJsonBody`, `Wirespec.RawRequest`, `Wirespec.RawResponse`) for reflection, ensuring the framework internals also
+(`RawBody`, `Wirespec.RawRequest`, `Wirespec.RawResponse`) for reflection, ensuring the framework internals also
 work in a native image.
 
 ### Building a native image
