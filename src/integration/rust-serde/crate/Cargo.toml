@@ -1,11 +1,13 @@
 [package]
 name = "wirespec-serde"
 description = "The shared types of Wirespec's generated Rust code, with JSON and content type based serialization on serde"
+# The release job in build.yml sets the version of the Wirespec release.
 version = "0.0.0"
 edition = "2024"
 license = "Apache-2.0"
+homepage = "https://wirespec.io"
 repository = "https://github.com/flock-community/wirespec"
-publish = false
+readme = "README.md"
 
 [dependencies]
 serde = "1"

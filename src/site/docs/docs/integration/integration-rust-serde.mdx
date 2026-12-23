@@ -122,11 +122,11 @@ serde_json = "1"
 ## The library
 
 The `wirespec-serde` crate holds the code that every project would otherwise write on top of the generated models: the
-shared types of `wirespec.rs`, `Json`, and a resolver that chooses the serialization by content type. It is not on
-crates.io yet, so depend on the repository, with the tag of the Wirespec version you generate with:
+shared types of `wirespec.rs`, `Json`, and a resolver that chooses the serialization by content type. It is on
+[crates.io](https://crates.io/crates/wirespec-serde). Use the version of Wirespec you generate with:
 
 ```toml title="Cargo.toml"
-wirespec-serde = { git = "https://github.com/flock-community/wirespec", tag = "<version>" }
+wirespec-serde = "<version>"
 ```
 
 Generate with `--shared -e RustSerde` as above. Then declare the generated modules yourself, next to the
