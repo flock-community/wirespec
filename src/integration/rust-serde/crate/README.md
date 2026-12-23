@@ -3,7 +3,8 @@
 The library for the Rust code that [Wirespec](https://wirespec.io) generates with the `RustSerde` extension. It has:
 
 - the shared types the generated code refers to, such as `Serialization` and `RawRequest`;
-- `Json`, which reads and writes every body with [serde](https://serde.rs);
+- the formats `Json`, `Form`, `Multipart` and `OctetStream`, which read and write every body with
+  [serde](https://serde.rs);
 - `ContentTypeSerializationResolver`, which chooses the serialization of a message by its `Content-Type` and `Accept`
   headers.
 

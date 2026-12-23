@@ -10,12 +10,15 @@ mod generated_serde {
     pub use wirespec_serde::wirespec;
 }
 
-use generated_serde::endpoint::{download_file, post_item, upload_file};
-use generated_serde::model::{item::Item, problem::Problem};
+use generated_serde::endpoint::{download_file, post_attachment, post_item, upload_file};
+use generated_serde::model::{attachment::Attachment, item::Item, problem::Problem};
 use wirespec_serde::wirespec::{RawRequest, RawResponse, WirespecError};
-use wirespec_serde::{ContentTypeSerializationResolver, Format, Json, SerializationResolver};
+use wirespec_serde::{
+    ContentTypeSerializationResolver, Format, Json, SerializationResolver, StandardFormat,
+};
 
 use download_file::DownloadFile;
+use post_attachment::PostAttachment;
 use post_item::PostItem;
 use upload_file::UploadFile;
 
@@ -146,5 +149,38 @@ fn an_endpoint_answers_with_bytes_or_with_another_type() {
         let read = resolver.read_response(&raw);
         let received = DownloadFile::from_raw_response(read.serialization, raw.clone());
         assert_eq!(received, Ok(response));
+    }
+}
+
+#[test]
+fn a_type_with_bytes_is_sent_as_json_or_in_parts() {
+    let attachment = Attachment {
+        file: b"\x89PNG".to_vec(),
+        preview: None,
+        pages: vec![b"a".to_vec()],
+        item: item(),
+    };
+    let resolver = ContentTypeSerializationResolver::default();
+    for (accept, content_type) in [
+        (JSON, JSON),
+        ("multipart/form-data", "multipart/form-data; boundary="),
+    ] {
+        let request = post_attachment::Request::new(attachment.clone());
+        let request = PostAttachment::to_raw_request(&StandardFormat::Json, request);
+        let request = with_headers(request, JSON, accept);
+        let write = resolver.write_response(&request);
+        let response = post_attachment::Response200::new(attachment.clone()).into();
+        let raw = write.label(PostAttachment::to_raw_response(
+            write.serialization,
+            response,
+        ));
+        assert!(raw.headers["Content-Type"][0].starts_with(content_type));
+
+        let read = resolver.read_response(&raw);
+        let response = PostAttachment::from_raw_response(read.serialization, raw.clone());
+        assert_eq!(
+            response,
+            Ok(post_attachment::Response200::new(attachment.clone()).into())
+        );
     }
 }

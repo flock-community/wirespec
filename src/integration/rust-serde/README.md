@@ -30,12 +30,14 @@ serde_json = "1"
 | enum    | written as its label                                                   | `"ASSISTANT"`                         |
 | union   | `#[serde(untagged)]`                                                   | the JSON of the member                |
 
+`Bytes` in a type are a base64 string, like Jackson writes them.
+
 In the shared `wirespec.rs`, `BodySerializer` and `BodyDeserializer` get a serde bound on the body, so one
 implementation hands every body to serde.
 
 ## The library
 
-[`crate`](crate) is `wirespec-serde`, a Rust library with the shared types, JSON and a resolver that chooses the
+[`crate`](crate) is `wirespec-serde`, a Rust library with the shared types, JSON, forms, octet streams and a resolver that chooses the
 serialization by content type, so a project does not write them itself. Its `src/wirespec.rs` is the generated one:
 `RustSerdeExtensionTest` fails when they differ, and then the generated file has to be copied.
 

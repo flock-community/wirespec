@@ -19,6 +19,8 @@ The extension adds serde to the models in the `model` directory, in the JSON for
 - a type derives `Serialize` and `Deserialize`, and every field is renamed to its Wirespec name;
 - a refined type is `#[serde(transparent)]`, so it is written as the value it wraps;
 - an enum is written as its label, the Wirespec name of the entry;
+- `Bytes` in a type are a base64 string, like the [Jackson integration](./integration-jackson.mdx) writes them, also in
+  a list or a dict;
 - a union is `#[serde(untagged)]`: a member is written as it is, without a property that names it, like the
   [TypeScript emitter](../emitters/emitters-typescript.mdx#union) does. See [Unions](#unions).
 
@@ -122,8 +124,8 @@ serde_json = "1"
 ## The library
 
 The `wirespec-serde` crate holds the code that every project would otherwise write on top of the generated models: the
-shared types of `wirespec.rs`, `Json`, and a resolver that chooses the serialization by content type. It is on
-[crates.io](https://crates.io/crates/wirespec-serde). Use the version of Wirespec you generate with:
+shared types of `wirespec.rs`, formats such as `Json`, and a resolver that chooses the serialization by content type. It
+is on [crates.io](https://crates.io/crates/wirespec-serde). Use the version of Wirespec you generate with:
 
 ```toml title="Cargo.toml"
 wirespec-serde = "<version>"
@@ -161,7 +163,7 @@ could not be read: `Cannot deserialize: tags[1]: invalid type: ...`.
 A server uses it like this:
 
 ```rust
-let resolver = ContentTypeSerializationResolver::new(("application/json", Json));
+let resolver = ContentTypeSerializationResolver::default();
 
 let read = resolver.read_request(&raw_request);
 let request = UpdateTodo::from_raw_request(read.serialization, raw_request.clone())?;
@@ -172,7 +174,33 @@ let raw_response = write.label(UpdateTodo::to_raw_response(write.serialization, 
 
 `label` adds the `Content-Type`, unless the contract declares that header or the response has no body.
 
-To serve a second format, implement `Format` for an enum with a variant per format, and add it to the resolver. Only the
+`label_request` does the same for the request of a client.
+
+The default resolver has every format of the library, with JSON as the default:
+
+| Content type                        | Format        | Body                                                                      |
+|-------------------------------------|---------------|---------------------------------------------------------------------------|
+| `application/json`                  | `Json`        | Every type                                                                |
+| `application/x-www-form-urlencoded` | `Form`        | A type with text, numbers, booleans, enums, and lists of them             |
+| `multipart/form-data`               | `Multipart`   | A type: a `Bytes` field is a file, any other field is a part with JSON    |
+| `application/octet-stream`          | `OctetStream` | `Bytes` as they are                                                       |
+
+For an API with only JSON, use `ContentTypeSerializationResolver::new(("application/json", Json))`. Writing a body cannot
+fail, so a body that does not fit its format, such as a nested type in a form or an error instead of a file, is written
+as JSON.
+
+- **Forms.** A list is a repeated field, so an empty list is not in the form. Reading a form without the field of a
+  list that is not nullable is an error.
+- **Multipart.** The parts are the ones the [Spring integration](./integration-spring.mdx#handling-multipart-requests)
+  reads. Reading also accepts the text fields and repeated files of an HTML form. The boundary between the parts is in
+  the `Content-Type`, so a client has to use `label_request`:
+
+```rust
+let multipart = ContentSerialization { content_type: "multipart/form-data", serialization: &Multipart };
+let raw_request = multipart.label_request(UploadFile::to_raw_request(&Multipart, request));
+```
+
+To serve another format, implement `Format` for an enum with a variant per format, and add it to the resolver. Only the
 body differs per format: paths and parameters are text in all of them.
 
 ```rust
@@ -200,8 +228,10 @@ let resolver = ContentTypeSerializationResolver::new(("application/json", AppFor
 ### Bytes
 
 A body of type `Bytes` is a base64 string in the format of the message, like in the
-[Jackson integration](./integration-jackson.mdx). As JSON, the bytes of `hi` are `"aGk="`. An absent `Bytes?` is an
-empty body. A query parameter or header of type `Bytes` is written the same way.
+[Jackson integration](./integration-jackson.mdx). As JSON, the bytes of `hi` are `"aGk="`. With the content type
+`application/octet-stream` the bytes are sent and received as they are. For a format of your own, override `write_bytes`
+and `read_bytes` of `Format` to do the same. An absent `Bytes?` is an empty body. A query parameter or header of type
+`Bytes` is written like a body.
 
 ### Strings
 

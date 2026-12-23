@@ -1,6 +1,8 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
+use crate::StandardFormat;
+use crate::multipart::boundary;
 use crate::wirespec::{RawRequest, RawResponse, Serialization};
 
 /// A serialization and the content type it reads and writes, such as `application/json`.
@@ -12,13 +14,33 @@ pub struct ContentSerialization<'a, S> {
 impl<S> ContentSerialization<'_, S> {
     /// Names the content type of the body this serialization wrote. A `Content-Type` the contract declares is kept.
     pub fn label(&self, mut response: RawResponse) -> RawResponse {
-        if response.body.is_some() && values(&response.headers, "Content-Type").next().is_none() {
-            response.headers.insert(
-                "Content-Type".to_string(),
-                vec![self.content_type.to_string()],
-            );
-        }
+        self.label_headers(&mut response.headers, response.body.as_deref());
         response
+    }
+
+    /// Like [`label`](Self::label), for the request a client sends.
+    pub fn label_request(&self, mut request: RawRequest) -> RawRequest {
+        self.label_headers(&mut request.headers, request.body.as_deref());
+        request
+    }
+
+    fn label_headers(&self, headers: &mut HashMap<String, Vec<String>>, body: Option<&[u8]>) {
+        if let Some(body) = body
+            && values(headers, "Content-Type").next().is_none()
+        {
+            headers.insert("Content-Type".to_string(), vec![self.content_type_of(body)]);
+        }
+    }
+
+    /// A multipart body has its own boundary, and is JSON when it could not be written in parts.
+    fn content_type_of(&self, body: &[u8]) -> String {
+        if media_type(self.content_type) != "multipart/form-data" {
+            return self.content_type.to_string();
+        }
+        boundary(body).map_or_else(
+            || "application/json".to_string(),
+            |boundary| format!("multipart/form-data; boundary={boundary}"),
+        )
     }
 }
 
@@ -48,6 +70,16 @@ pub trait SerializationResolver {
 /// it, and it reads and writes every message whose headers name no content type of the others.
 pub struct ContentTypeSerializationResolver<S> {
     serializations: Vec<(String, S)>,
+}
+
+/// Every format of this library, with JSON as the default.
+impl Default for ContentTypeSerializationResolver<StandardFormat> {
+    fn default() -> Self {
+        ContentTypeSerializationResolver::new(("application/json", StandardFormat::Json))
+            .with("application/x-www-form-urlencoded", StandardFormat::Form)
+            .with("multipart/form-data", StandardFormat::Multipart)
+            .with("application/octet-stream", StandardFormat::OctetStream)
+    }
 }
 
 impl<S: Serialization> ContentTypeSerializationResolver<S> {

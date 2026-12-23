@@ -10,10 +10,13 @@ repository = "https://github.com/flock-community/wirespec"
 readme = "README.md"
 
 [dependencies]
-# Writes a body of type Bytes the way Jackson does.
-base64 = "0.22"
 serde = "1"
+# Reads and writes a list as a repeated field, unlike serde_urlencoded.
+serde_html_form = "0.2"
 serde_json = "1"
+# Tells the files of a multipart body from its other fields.
+ciborium = "0.2"
+memchr = "2"
 # Names the field that could not be read.
 serde_path_to_error = "0.1"
 
