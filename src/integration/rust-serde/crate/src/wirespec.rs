@@ -337,3 +337,106 @@ pub fn decode_path_segment(segment: impl AsRef<str>) -> Result<String, WirespecE
     }
     String::from_utf8(decoded).map_err(|_| invalid())
 }
+pub mod bytes_as_base64 {
+    use std::collections::HashMap;
+    /// `Bytes`, or a nullable, list or dict of them. A binary data format gets the bytes as they are.
+    pub trait Base64: Sized {
+        fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+        fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error>;
+    }
+    pub fn serialize<T: Base64, S: serde::Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {
+        value.write(serializer)
+    }
+    pub fn deserialize<'de, T: Base64, D: serde::Deserializer<'de>>(deserializer: D) -> Result<T, D::Error> {
+        T::read(deserializer)
+    }
+    struct Written<'a, T>(&'a T);
+    impl<T: Base64> serde::Serialize for Written<'_, T> {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            self.0.write(serializer)
+        }
+    }
+    struct Read<T>(T);
+    impl<'de, T: Base64> serde::Deserialize<'de> for Read<T> {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            T::read(deserializer).map(Read)
+        }
+    }
+    struct Binary;
+    impl<'de> serde::de::Visitor<'de> for Binary {
+        type Value = Vec<u8>;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("bytes")
+        }
+        fn visit_bytes<E: serde::de::Error>(self, bytes: &[u8]) -> Result<Vec<u8>, E> {
+            Ok(bytes.to_vec())
+        }
+        fn visit_byte_buf<E: serde::de::Error>(self, bytes: Vec<u8>) -> Result<Vec<u8>, E> {
+            Ok(bytes)
+        }
+    }
+    impl Base64 for Vec<u8> {
+        fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            if serializer.is_human_readable() { serializer.serialize_str(&encode(self)) } else { serializer.serialize_bytes(self) }
+        }
+        fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            if !deserializer.is_human_readable() {
+                return deserializer.deserialize_byte_buf(Binary);
+            }
+            decode(&<String as serde::Deserialize>::deserialize(deserializer)?).ok_or_else(|| serde::de::Error::custom("not a base64 string"))
+        }
+    }
+    impl<T: Base64> Base64 for Option<T> {
+        fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serde::Serialize::serialize(&self.as_ref().map(Written), serializer)
+        }
+        fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            <Option<Read<T>> as serde::Deserialize>::deserialize(deserializer).map(|value| value.map(|read| read.0))
+        }
+    }
+    impl<T: Base64> Base64 for Vec<T> {
+        fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_seq(self.iter().map(Written))
+        }
+        fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            <Vec<Read<T>> as serde::Deserialize>::deserialize(deserializer).map(|values| values.into_iter().map(|read| read.0).collect())
+        }
+    }
+    impl<T: Base64> Base64 for HashMap<String, T> {
+        fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_map(self.iter().map(|(key, value)| (key, Written(value))))
+        }
+        fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            <HashMap<String, Read<T>> as serde::Deserialize>::deserialize(deserializer).map(|values| values.into_iter().map(|(key, read)| (key, read.0)).collect())
+        }
+    }
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    pub fn encode(bytes: &[u8]) -> String {
+        bytes.chunks(3).flat_map(|chunk| {
+            let bits = chunk.iter().zip([16, 8, 0]).fold(0, |bits, (byte, shift)| bits | u32::from(*byte) << shift);
+            [18, 12, 6, 0].into_iter().enumerate().map(move |(index, shift)| {
+                if index <= chunk.len() { char::from(ALPHABET[(bits >> shift) as usize & 63]) } else { '=' }
+            })
+        }).collect()
+    }
+    pub fn decode(text: &str) -> Option<Vec<u8>> {
+        let digits = text.trim_end_matches('=');
+        if text.len() % 4 != 0 || text.len() - digits.len() > 2 {
+            return None;
+        }
+        digits.as_bytes().chunks(4).map(|chunk| {
+            let bits = chunk.iter().zip([18, 12, 6, 0]).try_fold(0, |bits, (digit, shift)| Some(bits | value(*digit)? << shift))?;
+            Some(bits.to_be_bytes()[1..chunk.len()].to_vec())
+        }).collect::<Option<Vec<_>>>().map(|chunks| chunks.concat())
+    }
+    fn value(digit: u8) -> Option<u32> {
+        match digit {
+            b'A'..=b'Z' => Some(digit - b'A'),
+            b'a'..=b'z' => Some(digit - b'a' + 26),
+            b'0'..=b'9' => Some(digit - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }.map(u32::from)
+    }
+}
