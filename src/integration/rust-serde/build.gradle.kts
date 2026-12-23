@@ -42,3 +42,8 @@ kotlin {
         }
     }
 }
+
+// The test compares the shared module of the crate with the generated one.
+tasks.named("jvmTest") {
+    inputs.file("crate/src/wirespec.rs")
+}

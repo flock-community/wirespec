@@ -13,8 +13,11 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.utils.NoLogger
 import community.flock.wirespec.compiler.utils.noLogger
 import community.flock.wirespec.emitters.rust.RustEmitter
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.io.File
 import kotlin.test.Test
 
 class RustSerdeExtensionTest {
@@ -28,6 +31,8 @@ class RustSerdeExtensionTest {
         |type Message = UserMessage | AssistantMessage
         |type Item { itemId: ItemId, `first-name`: String? }
         |type Request { item: Item }
+        |type Attachment { file: Bytes, preview: Bytes?, pages: Bytes[], parts: {Bytes?}, name: String }
+        |type Checksum = Bytes
         |endpoint PostItem POST Item /items/{id: ItemId} -> {
         |  200 -> Message
         |}
@@ -71,6 +76,38 @@ class RustSerdeExtensionTest {
     }
 
     @Test
+    fun `Bytes in a type are written as base64`() {
+        file("model/attachment") shouldContain
+            """
+            |pub struct Attachment {
+            |    #[serde(rename = "file")]
+            |    #[serde(with = "bytes_as_base64")]
+            |    pub file: Vec<u8>,
+            |    #[serde(rename = "preview")]
+            |    #[serde(with = "bytes_as_base64")]
+            |    #[serde(default)]
+            |    pub preview: Option<Vec<u8>>,
+            |    #[serde(rename = "pages")]
+            |    #[serde(with = "bytes_as_base64")]
+            |    pub pages: Vec<Vec<u8>>,
+            |    #[serde(rename = "parts")]
+            |    #[serde(with = "bytes_as_base64")]
+            |    pub parts: std::collections::HashMap<String, Option<Vec<u8>>>,
+            |    #[serde(rename = "name")]
+            |    pub name: String,
+            |}
+            """.trimMargin()
+        file("model/checksum") shouldContain
+            """
+            |#[serde(transparent)]
+            |pub struct Checksum {
+            |    #[serde(with = "bytes_as_base64")]
+            |    pub value: Vec<u8>,
+            |}
+            """.trimMargin()
+    }
+
+    @Test
     fun `An enum is written as its label`() {
         file("model/role").let {
             it shouldContain "impl serde::Serialize for Role {"
@@ -103,6 +140,13 @@ class RustSerdeExtensionTest {
             it shouldContain "fn deserialize_body<T: serde::de::DeserializeOwned + 'static>(&self, raw: &[u8], r#type: TypeId) -> Result<T, WirespecError>;"
             it shouldContain "pub fn write_body_param<T: serde::Serialize + 'static>("
             it shouldContain "pub fn read_body_params<T: serde::de::DeserializeOwned + 'static>("
+        }
+    }
+
+    @Test
+    fun `The wirespec-serde crate has the shared module the extension generates`() {
+        withClue("Copy the generated wirespec.rs to crate/src/wirespec.rs") {
+            File("crate/src/wirespec.rs").readText() shouldBe file("wirespec")
         }
     }
 
