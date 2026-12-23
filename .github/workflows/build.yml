@@ -634,13 +634,6 @@ jobs:
     needs:
       - version
 
-    # Publishes via crates.io trusted publishing (OIDC), like release-lib-npm. The trusted
-    # publisher for wirespec-serde on crates.io must point at this repository and workflow file
-    # (build.yml). It can only be set up after a first version was published by hand.
-    permissions:
-      contents: read
-      id-token: write
-
     env:
       VERSION: ${{needs.version.outputs.version}}
 
@@ -649,15 +642,12 @@ jobs:
       - name: Set version
         working-directory: ./src/integration/rust-serde/crate
         run: sed -i "s/^version = .*/version = \"$VERSION\"/" Cargo.toml
-      - name: Get crates.io token
-        id: auth
-        uses: rust-lang/crates-io-auth-action@v1
       - name: Publish
         working-directory: ./src/integration/rust-serde/crate
         # The version is not committed.
         run: cargo publish --allow-dirty
         env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
   publish-docs:
 
