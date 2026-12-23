@@ -210,8 +210,9 @@ customize the mapper (for example, to register additional modules or change nami
 
 To stub a response in every content type you serve, pass a `ContentTypeSerializationResolver` to
 `willReturnPerContentType`. It returns a stub per serialization, each for the requests whose `Accept` header prefers
-its content type, with the response written in that type and with its `Content-Type`. A request that accepts no type
-of the resolver gets the first:
+its content type, with the response written in that type and with its `Content-Type`. When the endpoint declares a
+`Content-Type` header, the value it carries is sent as it is. A request that accepts no type of the resolver gets the
+first:
 
 <Tabs groupId="language">
   <TabItem value="java" label="Java">

@@ -135,8 +135,8 @@ The conversion functions read and write every message with the serialization the
 such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
 it. No library resolver exists for Python: a resolver of your own makes that choice, with a
 function for each side of a call. This one resolves by the headers. It matches a `Content-Type` without its parameters,
-and takes the first type of the `Accept` header that it serves. The first serialization is the default: a client writes
-with it, and it reads and writes every message whose headers name no type of the others.
+and picks the type the `Accept` header prefers by its quality values. The first serialization is the default: a client
+writes with it, and it reads and writes every message whose headers name no type of the others.
 
 ```python
 from dataclasses import dataclass, replace
@@ -161,9 +161,12 @@ class ContentTypeSerializationResolver:
         return self._by_content_type(request.headers)
 
     def write_response(self, request: Wirespec.RawRequest) -> ContentSerialization:
-        accepted = [media_type(it) for value in values(request.headers, "Accept") for it in value.split(",")]
-        return next((it for wanted in accepted for it in self.serializations if media_type(it.content_type) == wanted),
-                    self.serializations[0])
+        accept = [it for value in values(request.headers, "Accept") for it in value.split(",") if it.strip()]
+        ranges = [MediaRange.parse(it, position) for position, it in enumerate(accept)]
+        accepted = [(it, wanted) for it in self.serializations
+                    if (wanted := range_of(ranges, media_type(it.content_type))) and wanted.quality > 0]
+        best = min(accepted, key=lambda it: (-it[1].quality, it[1].position), default=None)
+        return best[0] if best else self.serializations[0]
 
     def read_response(self, response: Wirespec.RawResponse) -> ContentSerialization:
         return self._by_content_type(response.headers)
@@ -171,6 +174,34 @@ class ContentTypeSerializationResolver:
     def _by_content_type(self, headers: dict[str, list[str]]) -> ContentSerialization:
         wanted = next((media_type(it) for it in values(headers, "Content-Type")), None)
         return next((it for it in self.serializations if media_type(it.content_type) == wanted), self.serializations[0])
+
+
+@dataclass
+class MediaRange:
+    """A media range of an Accept header, such as text/html;q=0.8, and where the header lists it."""
+    type: str
+    quality: float
+    position: int
+
+    @staticmethod
+    def parse(value: str, position: int) -> "MediaRange":
+        parameters = [it.strip() for it in value.split(";")[1:]]
+        quality = next((it[2:] for it in parameters if it.startswith("q=")), "1")
+        try:
+            return MediaRange(media_type(value), float(quality), position)
+        except ValueError:
+            return MediaRange(media_type(value), 1.0, position)
+
+    def specificity(self) -> int:
+        return 0 if self.type == "*/*" else 1 if self.type.endswith("/*") else 2
+
+    def matches(self, type: str) -> bool:
+        return self.type in ("*/*", type) or (self.type.endswith("/*") and type.startswith(self.type[:-1]))
+
+
+def range_of(ranges: list[MediaRange], type: str) -> MediaRange | None:
+    """The most specific range sets the quality, so application/xml;q=0 refuses XML even next to */*."""
+    return max((it for it in ranges if it.matches(type)), key=MediaRange.specificity, default=None)
 
 
 def values(headers: dict[str, list[str]], name: str) -> list[str]:

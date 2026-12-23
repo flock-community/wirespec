@@ -137,8 +137,8 @@ The conversion functions read and write every message with the serialization the
 such as XML next to JSON, choose the serialization per message from the raw request or response, before you convert
 it. No library resolver exists for Scala: a resolver of your own makes that choice, with a
 function for each side of a call. This one resolves by the headers. It matches a `Content-Type` without its parameters,
-and takes the first type of the `Accept` header that it serves. The first serialization is the default: a client writes
-with it, and it reads and writes every message whose headers name no type of the others.
+and picks the type the `Accept` header prefers by its quality values. The first serialization is the default: a client
+writes with it, and it reads and writes every message whose headers name no type of the others.
 
 ```scala
 final case class ContentSerialization(contentType: String, serialization: Wirespec.Serialization)
@@ -151,13 +151,19 @@ final class ContentTypeSerializationResolver(default: ContentSerialization, othe
 
   def readRequest(request: Wirespec.RawRequest): ContentSerialization = byContentType(request.headers)
 
-  def writeResponse(request: Wirespec.RawRequest): ContentSerialization =
-    values(request.headers, "Accept")
+  def writeResponse(request: Wirespec.RawRequest): ContentSerialization = {
+    val ranges = values(request.headers, "Accept")
       .flatMap(_.split(","))
-      .map(mediaType)
-      .flatMap(accepted => serializations.find(it => mediaType(it.contentType) == accepted))
+      .filter(!_.isBlank)
+      .zipWithIndex
+      .map { case (value, position) => MediaRange.parse(value, position) }
+    serializations
+      .flatMap(it => rangeOf(ranges, mediaType(it.contentType)).map(range => (it, range)))
+      .filter { case (_, range) => range.quality > 0 }
+      .sortBy { case (_, range) => (-range.quality, range.position) }
       .headOption
-      .getOrElse(default)
+      .fold(default) { case (serialization, _) => serialization }
+  }
 
   def readResponse(response: Wirespec.RawResponse): ContentSerialization = byContentType(response.headers)
 
@@ -170,7 +176,27 @@ final class ContentTypeSerializationResolver(default: ContentSerialization, othe
   private def values(headers: Map[String, List[String]], name: String): List[String] =
     headers.toList.collect { case (key, values) if key.equalsIgnoreCase(name) => values }.flatten
 
-  private def mediaType(value: String): String = value.split(";").head.trim.toLowerCase
+  /** The most specific range sets the quality, so application/xml;q=0 refuses XML even next to a range for every type. */
+  private def rangeOf(ranges: List[MediaRange], mediaType: String): Option[MediaRange] =
+    ranges.filter(_.matches(mediaType)).sortBy(-_.specificity).headOption
+
+  private def mediaType(value: String): String = value.takeWhile(_ != ';').trim.toLowerCase
+}
+
+/** A media range of an Accept header, such as text/html;q=0.8, and where the header lists it. */
+final case class MediaRange(mediaType: String, quality: Double, position: Int) {
+  def specificity: Int = if (mediaType == "*/*") 0 else if (mediaType.endsWith("/*")) 1 else 2
+
+  def matches(other: String): Boolean =
+    mediaType == "*/*" || mediaType == other || (mediaType.endsWith("/*") && other.startsWith(mediaType.dropRight(1)))
+}
+
+object MediaRange {
+  def parse(value: String, position: Int): MediaRange = {
+    val parts = value.split(";").toList.map(_.trim)
+    val quality = parts.drop(1).find(_.startsWith("q=")).flatMap(_.drop(2).toDoubleOption).getOrElse(1.0)
+    MediaRange(parts.headOption.getOrElse("").toLowerCase, quality, position)
+  }
 }
 
 val resolver = ContentTypeSerializationResolver(

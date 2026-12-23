@@ -34,7 +34,7 @@ public class WirespecMappingBuilder<Res : Wirespec.Response<*>> internal constru
 
     /**
      * A stub per serialization of [resolver], each for the requests that accept its content type, with [response]
-     * written in that type and with its `Content-Type`:
+     * written in that type and with its `Content-Type`, unless the response declares one:
      *
      * ```
      * wirespec(GetTodos.api).willReturnPerContentType(GetTodos.Response200(todos), resolver).forEach(server::stubFor)
@@ -52,11 +52,15 @@ public class WirespecMappingBuilder<Res : Wirespec.Response<*>> internal constru
             .andMatching { request -> MatchResult.of(resolver.writeResponse(request.toRawRequest()) == contentSerialization) }
             .willReturn(
                 endpoint.server(contentSerialization.serialization).to(response).let { rawResponse ->
-                    responseBuilder(rawResponse).apply { if (rawResponse.body != null) withHeader("Content-Type", contentSerialization.contentType) }
+                    responseBuilder(rawResponse).apply {
+                        if (rawResponse.body != null && !rawResponse.declaresContentType()) withHeader("Content-Type", contentSerialization.contentType)
+                    }
                 },
             )
     }
 }
+
+private fun Wirespec.RawResponse.declaresContentType(): Boolean = headers.any { (name, values) -> name.equals("Content-Type", ignoreCase = true) && values.isNotEmpty() }
 
 private val defaultSerialization: Wirespec.Serialization by lazy { WirespecSerialization(ObjectMapper()) }
 

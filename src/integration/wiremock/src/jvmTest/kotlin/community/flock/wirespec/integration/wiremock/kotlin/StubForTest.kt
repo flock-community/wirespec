@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import community.flock.wirespec.integration.jackson.v2.kotlin.WirespecSerialization
 import community.flock.wirespec.integration.wiremock.kotlin.generated.endpoint.GetTodoById
+import community.flock.wirespec.integration.wiremock.kotlin.generated.endpoint.GetTodoProblem
 import community.flock.wirespec.integration.wiremock.kotlin.generated.endpoint.GetTodos
 import community.flock.wirespec.integration.wiremock.kotlin.generated.model.Error
 import community.flock.wirespec.integration.wiremock.kotlin.generated.model.TodoDto
@@ -103,6 +104,21 @@ class StubForTest {
         val default = get("/api/todos/abc")
         assertEquals(body, default.body())
         assertEquals("application/json", default.headers().firstValue("Content-Type").orElse(null))
+    }
+
+    @Test
+    fun `keeps the content type a response declares, and only that one`() {
+        val resolver = ContentTypeSerializationResolver(ContentSerialization("application/json", WirespecSerialization(ObjectMapper())))
+        val todo = TodoDto(id = "abc", name = "Walk dog", done = true)
+
+        fun contentTypesOf(declared: String?): List<String> {
+            server.resetAll()
+            wirespec(GetTodoProblem.api).willReturnPerContentType(GetTodoProblem.Response200(declared, todo), resolver).forEach(server::stubFor)
+            return get("/api/problems/abc").headers().allValues("Content-Type")
+        }
+
+        assertEquals(listOf("application/problem+json"), contentTypesOf("application/problem+json"))
+        assertEquals(listOf("application/json"), contentTypesOf(null))
     }
 
     private fun get(path: String, vararg headers: Pair<String, String>): HttpResponse<String> {

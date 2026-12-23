@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import community.flock.wirespec.integration.jackson.v2.java.WirespecSerialization;
 import community.flock.wirespec.integration.wiremock.java.generated.endpoint.GetTodoById;
+import community.flock.wirespec.integration.wiremock.java.generated.endpoint.GetTodoProblem;
 import community.flock.wirespec.integration.wiremock.java.generated.endpoint.GetTodos;
 import community.flock.wirespec.integration.wiremock.java.generated.model.Error;
 import community.flock.wirespec.integration.wiremock.java.generated.model.TodoDto;
@@ -21,6 +22,7 @@ import java.net.http.HttpRequest;
 import java.lang.reflect.Type;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Optional;
 
 import static community.flock.wirespec.integration.wiremock.java.WirespecWireMock.wirespec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,6 +102,22 @@ public class StubForTest {
         HttpResponse<String> defaulted = get("/api/todos/abc");
         assertEquals(body, defaulted.body());
         assertEquals("application/json", defaulted.headers().firstValue("Content-Type").orElse(null));
+    }
+
+    @Test
+    public void keepsTheContentTypeAResponseDeclaresAndOnlyThatOne() throws Exception {
+        assertEquals(List.of("application/problem+json"), contentTypesOf(Optional.of("application/problem+json")));
+        assertEquals(List.of("application/json"), contentTypesOf(Optional.empty()));
+    }
+
+    private List<String> contentTypesOf(Optional<String> declared) throws Exception {
+        ContentTypeSerializationResolver resolver = new ContentTypeSerializationResolver(
+                new ContentSerialization("application/json", new WirespecSerialization(new ObjectMapper())));
+        server.resetAll();
+        wirespec(GetTodoProblem.api)
+                .willReturnPerContentType(new GetTodoProblem.Response200(declared, new TodoDto("abc", "Walk dog", true)), resolver)
+                .forEach(server::stubFor);
+        return get("/api/problems/abc").headers().allValues("Content-Type");
     }
 
     private HttpResponse<String> get(String path, String accept) throws Exception {
