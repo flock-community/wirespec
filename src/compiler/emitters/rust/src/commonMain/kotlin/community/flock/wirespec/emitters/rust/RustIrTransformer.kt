@@ -384,6 +384,15 @@ private fun Expression.orMissingSegment(): Expression = (this as? ArrayIndexCall
     ?.let { RawExpression("decode_path_segment(${it.receiver.toRawCode()}.get(${(it.index as Literal).value}).ok_or($ERROR::MissingPathSegment(${(it.index as Literal).value}))?)?") }
     ?: this
 
+internal fun <T : Element> T.withSendFutures(): T = transform {
+    matchingElements<LanguageFunction> { if (it.isAsync) it.copy(isAsync = false, returnType = (it.returnType ?: LanguageType.Unit).sendFuture()) else it }
+}
+
+private fun LanguageType.sendFuture(): LanguageType = LanguageType.Custom(Name(listOf("impl std::future::Future<Output = ${code()}> + Send")))
+
+// A type that is written out already, such as the `Result` of `orError`, has one part that the generator emits as is.
+private fun LanguageType.code(): String = (this as? LanguageType.Custom)?.takeIf { it.generics.isEmpty() && it.name.parts.size == 1 }?.name?.value() ?: rustName()
+
 internal fun <T : Element> T.injectResponseFromImpls(): T = transform {
     matchingElements<File> { file ->
         file.copy(
