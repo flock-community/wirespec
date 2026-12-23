@@ -8,8 +8,8 @@ use serde::de::DeserializeOwned;
 use crate::wirespec::*;
 
 /// A data format for bodies, such as JSON. Every format is a [`Serialization`]: paths and parameters are text in all of
-/// them, and a body of the contract type `Bytes` never reaches the format, it is sent and received as it is. An absent
-/// `Bytes?` is an empty body.
+/// them, and a body of the contract type `Bytes` or `String` never reaches the format, it is sent and received as it is.
+/// An absent `Bytes?` or `String?` is an empty body.
 ///
 /// The functions are generic, so there is no `dyn Format`. To choose between formats at runtime, implement `Format` for
 /// an enum with a variant per format.
@@ -40,6 +40,10 @@ impl<F: Format> BodySerializer for F {
             bytes.clone()
         } else if let Some(bytes) = any.downcast_ref::<Option<Vec<u8>>>() {
             bytes.clone().unwrap_or_default()
+        } else if let Some(text) = any.downcast_ref::<String>() {
+            text.as_bytes().to_vec()
+        } else if let Some(text) = any.downcast_ref::<Option<String>>() {
+            text.clone().unwrap_or_default().into_bytes()
         } else {
             self.write(body)
         }
@@ -58,6 +62,10 @@ impl<F: Format> BodyDeserializer for F {
             *bytes = Some(raw.to_vec());
         } else if let Some(bytes) = any.downcast_mut::<Option<Option<Vec<u8>>>>() {
             *bytes = Some(Some(raw.to_vec()).filter(|bytes| !bytes.is_empty()));
+        } else if let Some(text) = any.downcast_mut::<Option<String>>() {
+            *text = Some(utf8(raw)?);
+        } else if let Some(text) = any.downcast_mut::<Option<Option<String>>>() {
+            *text = Some(Some(utf8(raw)?).filter(|text| !text.is_empty()));
         }
         body.map_or_else(|| self.read(raw), Ok)
     }
@@ -103,6 +111,10 @@ where
 {
     text.parse()
         .map_err(|error| WirespecError::Deserialization(format!("{text:?}: {error:?}")))
+}
+
+fn utf8(raw: &[u8]) -> Result<String, WirespecError> {
+    String::from_utf8(raw.to_vec()).map_err(invalid)
 }
 
 fn invalid(error: impl Display) -> WirespecError {

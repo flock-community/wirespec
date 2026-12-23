@@ -58,3 +58,29 @@ fn nullable_bytes_are_not_json_either() {
         assert_eq!(read(&raw), Ok(bytes));
     }
 }
+
+#[test]
+fn a_string_is_not_json() {
+    let text = "hi \"there\"".to_string();
+    let raw = Json.serialize_body(&text, TypeId::of::<String>());
+    assert_eq!(raw, text.as_bytes());
+    assert_eq!(read(&raw), Ok(text));
+    assert!(read::<String>(&[0xff]).is_err());
+}
+
+#[test]
+fn a_nullable_string_is_not_json_either() {
+    for (text, expected) in [(Some("hi".to_string()), &b"hi"[..]), (None, b"")] {
+        let raw = Json.serialize_body(&text, TypeId::of::<Option<String>>());
+        assert_eq!(raw, expected);
+        assert_eq!(read(&raw), Ok(text));
+    }
+}
+
+#[test]
+fn a_string_inside_a_body_is_json() {
+    let texts = vec!["hi".to_string()];
+    let raw = Json.serialize_body(&texts, TypeId::of::<Vec<String>>());
+    assert_eq!(raw, br#"["hi"]"#);
+    assert_eq!(read(&raw), Ok(texts));
+}
