@@ -40,17 +40,20 @@ fn text_after_the_json_is_an_error() {
 }
 
 #[test]
-fn bytes_are_not_json() {
-    let bytes = b"{ not json".to_vec();
+fn bytes_are_a_base64_string() {
+    let bytes = b"\x89PNG".to_vec();
     let raw = Json.serialize_body(&bytes, TypeId::of::<Vec<u8>>());
-    assert_eq!(raw, bytes);
+    assert_eq!(raw, br#""iVBORw==""#);
     assert_eq!(read(&raw), Ok(bytes));
+    assert!(read::<Vec<u8>>(b"\x89PNG").is_err());
+    assert!(read::<Vec<u8>>(br#""not base64""#).is_err());
 }
 
 #[test]
-fn nullable_bytes_are_not_json_either() {
+fn nullable_bytes_are_a_base64_string_or_an_empty_body() {
     for (bytes, expected) in [
-        (Some(b"{ not json".to_vec()), &b"{ not json"[..]),
+        (Some(b"\x89PNG".to_vec()), &br#""iVBORw==""#[..]),
+        (Some(vec![]), br#""""#),
         (None, b""),
     ] {
         let raw = Json.serialize_body(&bytes, TypeId::of::<Option<Vec<u8>>>());

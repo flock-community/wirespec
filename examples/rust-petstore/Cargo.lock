@@ -2274,6 +2274,7 @@ dependencies = [
 name = "wirespec-serde"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "serde",
  "serde_json",
  "serde_path_to_error",

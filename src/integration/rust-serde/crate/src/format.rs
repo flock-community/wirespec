@@ -2,14 +2,16 @@ use std::any::{Any, TypeId};
 use std::fmt::{Debug, Display};
 use std::str::FromStr;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::wirespec::*;
 
 /// A data format for bodies, such as JSON. Every format is a [`Serialization`]: paths and parameters are text in all of
-/// them, and a body of the contract type `Bytes` or `String` never reaches the format, it is sent and received as it is.
-/// An absent `Bytes?` or `String?` is an empty body.
+/// them. As in the Jackson integration, a body of the contract type `String` is sent and received as it is, and one of
+/// type `Bytes` is a base64 string in the format. An absent `Bytes?` or `String?` is an empty body.
 ///
 /// The functions are generic, so there is no `dyn Format`. To choose between formats at runtime, implement `Format` for
 /// an enum with a variant per format.
@@ -37,9 +39,12 @@ impl<F: Format> BodySerializer for F {
     fn serialize_body<T: Serialize + 'static>(&self, body: &T, _: TypeId) -> Vec<u8> {
         let any: &dyn Any = body;
         if let Some(bytes) = any.downcast_ref::<Vec<u8>>() {
-            bytes.clone()
+            self.write(&STANDARD.encode(bytes))
         } else if let Some(bytes) = any.downcast_ref::<Option<Vec<u8>>>() {
-            bytes.clone().unwrap_or_default()
+            bytes
+                .as_ref()
+                .map(|bytes| self.write(&STANDARD.encode(bytes)))
+                .unwrap_or_default()
         } else if let Some(text) = any.downcast_ref::<String>() {
             text.as_bytes().to_vec()
         } else if let Some(text) = any.downcast_ref::<Option<String>>() {
@@ -59,9 +64,13 @@ impl<F: Format> BodyDeserializer for F {
         let mut body: Option<T> = None;
         let any: &mut dyn Any = &mut body;
         if let Some(bytes) = any.downcast_mut::<Option<Vec<u8>>>() {
-            *bytes = Some(raw.to_vec());
+            *bytes = Some(read_bytes(self, raw)?);
         } else if let Some(bytes) = any.downcast_mut::<Option<Option<Vec<u8>>>>() {
-            *bytes = Some(Some(raw.to_vec()).filter(|bytes| !bytes.is_empty()));
+            *bytes = Some(if raw.is_empty() {
+                None
+            } else {
+                Some(read_bytes(self, raw)?)
+            });
         } else if let Some(text) = any.downcast_mut::<Option<String>>() {
             *text = Some(utf8(raw)?);
         } else if let Some(text) = any.downcast_mut::<Option<Option<String>>>() {
@@ -111,6 +120,12 @@ where
 {
     text.parse()
         .map_err(|error| WirespecError::Deserialization(format!("{text:?}: {error:?}")))
+}
+
+fn read_bytes(format: &impl Format, raw: &[u8]) -> Result<Vec<u8>, WirespecError> {
+    STANDARD
+        .decode(format.read::<String>(raw)?)
+        .map_err(invalid)
 }
 
 fn utf8(raw: &[u8]) -> Result<String, WirespecError> {

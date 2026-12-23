@@ -98,12 +98,16 @@ fn a_body_is_read_by_content_type_and_written_by_accept() {
 }
 
 #[test]
-fn an_uploaded_file_is_not_parsed_whatever_its_content_type() {
+fn an_uploaded_file_is_a_base64_string_in_the_format_of_its_content_type() {
     let file = br#"{ "a": 1 }"#.to_vec();
-    for content_type in [JSON, REVERSED, "image/png"] {
+    let base64 = br#""eyAiYSI6IDEgfQ==""#;
+    for (content_type, format, body) in [
+        (JSON, AppFormat::Json, base64.to_vec()),
+        (REVERSED, AppFormat::Reversed, reversed(base64)),
+    ] {
         let request = upload_file::Request::new("a.json".into(), file.clone());
-        let raw = UploadFile::to_raw_request(&AppFormat::Reversed, request);
-        assert_eq!(raw.body.as_ref(), Some(&file));
+        let raw = UploadFile::to_raw_request(&format, request);
+        assert_eq!(raw.body, Some(body));
 
         let resolver = resolver();
         let raw = with_headers(raw, content_type, "*/*");
@@ -114,27 +118,29 @@ fn an_uploaded_file_is_not_parsed_whatever_its_content_type() {
 }
 
 #[test]
-fn an_endpoint_answers_with_bytes_or_with_json() {
+fn an_endpoint_answers_with_bytes_or_with_another_type() {
     let request = download_file::Request::new("cat.png".into());
     let request = DownloadFile::to_raw_request(&AppFormat::Json, request);
-    let request = with_headers(request, JSON, "image/png, application/json;q=0.5");
+    let request = with_headers(request, JSON, JSON);
     let resolver = resolver();
     let write = resolver.write_response(&request);
 
-    let bytes = vec![0x89, b'P', b'N', b'G'];
-    let found = download_file::Response200::new("image/png".into(), bytes.clone());
+    let found = download_file::Response200::new(b"\x89PNG".to_vec());
     let missing = download_file::Response404::new(Problem {
         message: "no cat".into(),
     });
-    for (response, content_type, body) in [
-        (download_file::Response::from(found), "image/png", bytes),
-        (missing.into(), JSON, br#"{"message":"no cat"}"#.to_vec()),
+    for (response, body) in [
+        (
+            download_file::Response::from(found),
+            br#""iVBORw==""#.to_vec(),
+        ),
+        (missing.into(), br#"{"message":"no cat"}"#.to_vec()),
     ] {
         let raw: RawResponse = write.label(DownloadFile::to_raw_response(
             write.serialization,
             response.clone(),
         ));
-        assert_eq!(raw.headers["Content-Type"], [content_type]);
+        assert_eq!(raw.headers["Content-Type"], [JSON]);
         assert_eq!(raw.body, Some(body));
 
         let read = resolver.read_response(&raw);

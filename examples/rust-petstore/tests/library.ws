@@ -6,7 +6,7 @@ endpoint UploadFile PUT Bytes /files/{name: String} -> {
 }
 
 endpoint DownloadFile GET /files/{name: String} -> {
-  200 -> Bytes #{`Content-Type`: String}
+  200 -> Bytes
   404 -> Problem
 }
 

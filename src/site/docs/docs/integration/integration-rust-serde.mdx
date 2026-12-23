@@ -199,20 +199,9 @@ let resolver = ContentTypeSerializationResolver::new(("application/json", AppFor
 
 ### Bytes
 
-A body of type `Bytes` is sent and received as it is, whatever the content type: an uploaded `.json` file is not parsed.
-An absent `Bytes?` is an empty body.
-So an endpoint can answer with `Bytes` for a 200 and with a JSON error for a 404. The resolver does not see which of the
-two it is, so declare the `Content-Type` header on the response with `Bytes`. Without it, `label` gives the bytes the
-content type of the serialization:
-
-```wirespec
-endpoint DownloadFile GET /files/{name: String} -> {
-  200 -> Bytes #{`Content-Type`: String}
-  404 -> Problem
-}
-```
-
-A query parameter or header of type `Bytes` is text, so it only keeps bytes that are valid UTF-8.
+A body of type `Bytes` is a base64 string in the format of the message, like in the
+[Jackson integration](./integration-jackson.mdx). As JSON, the bytes of `hi` are `"aGk="`. An absent `Bytes?` is an
+empty body. A query parameter or header of type `Bytes` is written the same way.
 
 ### Strings
 
