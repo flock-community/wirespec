@@ -1,0 +1,24 @@
+[package]
+name = "wirespec-serde"
+description = "The shared types of Wirespec's generated Rust code, with JSON and content type based serialization on serde"
+# The release job in build.yml sets the version of the Wirespec release.
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+homepage = "https://wirespec.io"
+repository = "https://github.com/flock-community/wirespec"
+readme = "README.md"
+
+[dependencies]
+serde = "1"
+# Reads and writes a list as a repeated field, unlike serde_urlencoded.
+serde_html_form = "0.2"
+serde_json = "1"
+# Tells the files of a multipart body from its other fields.
+ciborium = "0.2"
+memchr = "2"
+# Names the field that could not be read.
+serde_path_to_error = "0.1"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }

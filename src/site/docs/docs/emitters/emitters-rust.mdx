@@ -233,8 +233,9 @@ pub trait SerializationResolver {
 ```
 
 The [Petstore example](https://github.com/flock-community/wirespec/tree/master/examples/rust-petstore) has a
-`ContentTypeSerializationResolver` in `src/resolver.rs`, with only the standard library: copy it into your project. It
-matches a `Content-Type` without its parameters, and picks the type the `Accept` header prefers by its quality values.
+`ContentTypeSerializationResolver` in `src/resolver.rs`, with only the standard library. With the RustSerde extension,
+the [`wirespec-serde`](../integration/integration-rust-serde.mdx#the-library) library has it; without, copy it into your
+project. It matches a `Content-Type` without its parameters, and picks the type the `Accept` header prefers by its quality values.
 The first serialization is the default: a client writes with it, and it reads and writes every message whose headers
 name no type of the others. A server uses it like this:
 

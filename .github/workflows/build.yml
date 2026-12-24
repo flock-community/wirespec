@@ -326,6 +326,9 @@ jobs:
           path: src/plugin/npm/build/dist/js/productionLibrary
       - name: Run ${{ matrix.name }} example
         run: ./gradlew :examples:build-${{ matrix.name }}
+      - name: Test the wirespec-serde crate
+        if: matrix.name == 'rust-petstore'
+        run: cargo test --manifest-path src/integration/rust-serde/crate/Cargo.toml
 
   success:
 
@@ -623,6 +626,28 @@ jobs:
           else
             npm publish --access public
           fi
+
+  release-crate:
+
+    runs-on: ubuntu-latest
+
+    needs:
+      - version
+
+    env:
+      VERSION: ${{needs.version.outputs.version}}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version
+        working-directory: ./src/integration/rust-serde/crate
+        run: sed -i "s/^version = .*/version = \"$VERSION\"/" Cargo.toml
+      - name: Publish
+        working-directory: ./src/integration/rust-serde/crate
+        # The version is not committed.
+        run: cargo publish --allow-dirty
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN }}
 
   publish-docs:
 
