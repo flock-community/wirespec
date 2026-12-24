@@ -82,7 +82,7 @@ public final class WirespecWireMock {
 
         /**
          * A stub per serialization of {@code resolver}, each for the requests that accept its content type, with
-         * {@code response} written in that type and with its {@code Content-Type}:
+         * {@code response} written in that type and with its {@code Content-Type}, unless the response declares one:
          *
          * <pre>
          *     wirespec(GetTodos.api).willReturnPerContentType(new GetTodos.Response200(todos), resolver).forEach(server::stubFor);
@@ -103,10 +103,15 @@ public final class WirespecWireMock {
 
     private static ResponseDefinitionBuilder contentTypedResponseBuilder(Wirespec.RawResponse rawResponse, ContentSerialization contentSerialization) {
         ResponseDefinitionBuilder builder = responseBuilder(rawResponse);
-        if (rawResponse.body().isPresent()) {
+        if (rawResponse.body().isPresent() && !declaresContentType(rawResponse)) {
             builder.withHeader("Content-Type", contentSerialization.contentType());
         }
         return builder;
+    }
+
+    private static boolean declaresContentType(Wirespec.RawResponse rawResponse) {
+        return rawResponse.headers().entrySet().stream()
+                .anyMatch(header -> header.getKey().equalsIgnoreCase("Content-Type") && !header.getValue().isEmpty());
     }
 
     static Wirespec.RawRequest toRawRequest(Request request) {
