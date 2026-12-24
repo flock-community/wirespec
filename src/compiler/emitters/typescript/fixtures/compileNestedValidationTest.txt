@@ -1,17 +1,12 @@
-import {Wirespec} from '../Wirespec'
-
 export type Tag = string;
 export const validateTag = (value: string) =>
   /^[a-z]+$/g.test(value);
-
-import {Wirespec} from '../Wirespec'
 
 export type Score = number;
 export const validateScore = (value: number) =>
   0 <= value && value <= 100;
 
-import {Wirespec} from '../Wirespec'
-import {Tag} from './Tag'
+import type {Tag} from './Tag'
 import {validateTag} from './Tag'
 
 export type Label = {
@@ -23,10 +18,9 @@ export function validateLabel(obj: Label): string[] {
   return [...(!validateTag(obj.name) ? ['name'] : [] as string[]), ...(/^[A-Z]{3}$/g.test(obj.code) ? [] as string[] : ['code']), ...obj.aliases.flatMap((el, i) => (/^[a-z]+$/g.test(el) ? [] as string[] : [`aliases[${i}]`]))];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Tag} from './Tag'
-import {Score} from './Score'
-import {Label} from './Label'
+import type {Tag} from './Tag'
+import type {Score} from './Score'
+import type {Label} from './Label'
 import {validateTag} from './Tag'
 import {validateScore} from './Score'
 import {validateLabel} from './Label'
@@ -48,8 +42,7 @@ export function validateBoard(obj: Board): string[] {
   return [...obj.owner != null ? (!validateTag(obj.owner) ? ['owner'] : [] as string[]) : [] as string[], ...obj.tags != null ? obj.tags.flatMap((el1, i1) => (!validateTag(el1) ? [`tags[${i1}]`] : [] as string[])) : [] as string[], ...obj.slots != null ? obj.slots.flatMap((el1, i1) => el1 != null ? (!validateTag(el1) ? [`slots[${i1}]`] : [] as string[]) : [] as string[]) : [] as string[], ...obj.grid.flatMap((el, i) => el.flatMap((el1, i1) => (!validateScore(el1) ? [`grid[${i}][${i1}]`] : [] as string[]))), ...Object.entries(obj.tagsByKey).flatMap(([k, v]) => (!validateTag(v) ? [`tagsByKey[${k}]`] : [] as string[])), ...Object.entries(obj.scoresByKey).flatMap(([k, v]) => v.flatMap((el1, i1) => (!validateScore(el1) ? [`scoresByKey[${k}][${i1}]`] : [] as string[]))), ...obj.label != null ? validateLabel(obj.label).map(e => `label.${e}`) : [] as string[], ...obj.labels.flatMap((el, i) => el.flatMap((el1, i1) => validateLabel(el1).map(e => `labels[${i}][${i1}].${e}`))), ...Object.entries(obj.labelsByKey).flatMap(([k, v]) => validateLabel(v).map(e => `labelsByKey[${k}].${e}`)), ...(1 <= obj.limit && obj.limit <= 10 ? [] as string[] : ['limit']), ...obj.ratios.flatMap((el, i) => (0.0 <= el && el <= 1.0 ? [] as string[] : [`ratios[${i}]`]))];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Tag} from './Tag'
+import type {Tag} from './Tag'
 import {validateTag} from './Tag'
 
 export type TreeNode = {
@@ -60,8 +53,8 @@ export function validateTreeNode(obj: TreeNode): string[] {
   return [...(!validateTag(obj.tag) ? ['tag'] : [] as string[]), ...obj.children.flatMap((el, i) => validateTreeNode(el).map(e => `children[${i}].${e}`))];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Tag} from '../model/Tag'
+import type {Wirespec} from '../Wirespec'
+import type {Tag} from '../model/Tag'
 
 export namespace TagGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Tag {
@@ -69,8 +62,8 @@ export namespace TagGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Score} from '../model/Score'
+import type {Wirespec} from '../Wirespec'
+import type {Score} from '../model/Score'
 
 export namespace ScoreGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Score {
@@ -78,9 +71,8 @@ export namespace ScoreGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Label} from '../model/Label'
-import {Tag} from '../model/Tag'
+import type {Wirespec} from '../Wirespec'
+import type {Label} from '../model/Label'
 import {TagGenerator} from './TagGenerator'
 
 export namespace LabelGenerator {
@@ -89,11 +81,8 @@ export namespace LabelGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Board} from '../model/Board'
-import {Tag} from '../model/Tag'
-import {Score} from '../model/Score'
-import {Label} from '../model/Label'
+import type {Wirespec} from '../Wirespec'
+import type {Board} from '../model/Board'
 import {TagGenerator} from './TagGenerator'
 import {ScoreGenerator} from './ScoreGenerator'
 import {LabelGenerator} from './LabelGenerator'
@@ -104,9 +93,8 @@ export namespace BoardGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TreeNode} from '../model/TreeNode'
-import {Tag} from '../model/Tag'
+import type {Wirespec} from '../Wirespec'
+import type {TreeNode} from '../model/TreeNode'
 import {TagGenerator} from './TagGenerator'
 
 export namespace TreeNodeGenerator {
@@ -115,8 +103,8 @@ export namespace TreeNodeGenerator {
   }
 }
 
-export {Tag} from './Tag'
-export {Score} from './Score'
-export {Label} from './Label'
-export {Board} from './Board'
-export {TreeNode} from './TreeNode'
+export type {Tag} from './Tag'
+export type {Score} from './Score'
+export type {Label} from './Label'
+export type {Board} from './Board'
+export type {TreeNode} from './TreeNode'

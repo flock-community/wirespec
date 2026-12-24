@@ -24,6 +24,9 @@ generates for the [Todo example](./emitters.mdx#the-example). The TypeScript emi
 TypeScript has no packages, so the output is not nested in the directories of a package name. The `index.ts` files
 of `model`, `endpoint`, `channel` and `rpc` export everything in their directory.
 
+The generated code compiles with the strict settings of TypeScript, such as `verbatimModuleSyntax`, `noUnusedLocals`,
+`noUnusedParameters` and `noUncheckedIndexedAccess`. A parameter that is not used starts with an underscore.
+
 ## Type
 
 A type becomes an object type, together with a function that validates it:

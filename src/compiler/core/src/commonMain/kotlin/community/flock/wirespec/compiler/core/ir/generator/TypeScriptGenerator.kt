@@ -58,6 +58,8 @@ import community.flock.wirespec.compiler.core.ir.VariableReference
 import community.flock.wirespec.compiler.core.ir.fieldList
 import community.flock.wirespec.compiler.core.ir.forEachElement
 import community.flock.wirespec.compiler.core.ir.substitute
+import community.flock.wirespec.compiler.core.ir.transformChildren
+import community.flock.wirespec.compiler.core.ir.transformer
 import community.flock.wirespec.compiler.core.ir.Function as AstFunction
 
 public object TypeScriptGenerator :
@@ -75,6 +77,8 @@ public object TypeScriptGenerator :
         "protected", "public", "static", "yield",
         "type", "async", "await",
     )
+
+    private val IDENTIFIER = Regex("[\\p{L}_$][\\p{L}\\p{N}_$]*")
 
     private var structsWithConstructors: Set<String> = emptySet()
     private var constructorFuncNames: Set<String> = emptySet()
@@ -133,8 +137,8 @@ public object TypeScriptGenerator :
     private fun Package.emit(indent: Int): String = ""
 
     private fun Import.emit(indent: Int): String {
-        val prefix = "type ".takeIf { isTypeOnly }.orEmpty()
-        return "import {$prefix${type.name.value()}} from '$path'\n".indentCode(indent)
+        val typeKeyword = "type ".takeIf { isTypeOnly }.orEmpty()
+        return "import $typeKeyword{${type.name.value()}} from '$path'\n".indentCode(indent)
     }
 
     private fun Namespace.emit(indent: Int): String {
@@ -144,9 +148,10 @@ public object TypeScriptGenerator :
     }
 
     private fun Interface.emit(indent: Int): String {
+        val isEmpty = fields.isEmpty() && elements.all { it is Interface } && extends.isEmpty()
         val typeParamsStr = typeParameters.joinNonEmpty(", ", "<", ">") { tp ->
             val extendsStr = tp.extends.joinNonEmpty(" & ", " extends ") { it.emit() }
-            "${tp.type.emit()}$extendsStr"
+            "${if (isEmpty) tp.type.emit().markUnused() else tp.type.emit()}$extendsStr"
         }
         val extStr = extends.map { it.emit() }.joinNonEmpty(", ", " extends ")
         val nestedInterfaces = elements.filterIsInstance<Interface>().associateBy { it.name.pascalCase() }
@@ -170,7 +175,7 @@ public object TypeScriptGenerator :
     }
 
     private fun Union.emit(indent: Int): String {
-        val typeParamsStr = typeParameters.joinNonEmpty(", ", "<", ">") { "${it.type.emit()} = unknown" }
+        val typeParamsStr = typeParameters.joinNonEmpty(", ", "<", ">") { "${it.type.emit().markUnused()} = unknown" }
         return if (members.isNotEmpty()) {
             val membersStr = members.joinToString(" | ") { it.name.pascalCase() }
             "export type ${name.pascalCase()}$typeParamsStr = $membersStr\n".indentCode(indent)
@@ -332,7 +337,9 @@ public object TypeScriptGenerator :
         }
         val effectiveBody = if (renames.isEmpty()) body else body.map { stmt -> renameVariables(stmt, renames) }
 
-        val params = effectiveParams.joinToString(", ") { it.emitWithInlineInterfaces(inlineInterfaces) }
+        val params = effectiveParams
+            .map { if (effectiveBody.isEmpty() || effectiveBody.references(it.name)) it else it.markUnused() }
+            .joinToString(", ") { it.emitWithInlineInterfaces(inlineInterfaces) }
         val prefix = "async ".takeIf { isAsync }.orEmpty()
         return if (effectiveBody.isEmpty()) {
             val tsRType = when {
@@ -347,6 +354,25 @@ public object TypeScriptGenerator :
             "export ${prefix}function ${name.camelCase()}$typeParamsStr($params)$rType {\n$content$closingBrace".indentCode(indent)
         }
     }
+
+    /** TypeScript's `noUnusedLocals` and `noUnusedParameters` skip a parameter or type parameter that starts with `_`. */
+    private fun String.markUnused(): String = "_${removePrefix("_")}"
+
+    private fun Parameter.markUnused(): Parameter = copy(name = Name(listOf(name.camelCase().markUnused())))
+
+    private fun List<Statement>.references(name: Name): Boolean = buildSet {
+        val collector = transformer {
+            statementAndExpression { statement, transformer ->
+                when (statement) {
+                    is VariableReference -> add(statement.name.camelCase())
+                    is RawExpression -> addAll(IDENTIFIER.findAll(statement.code).map { it.value })
+                    else -> Unit
+                }
+                statement.transformChildren(transformer)
+            }
+        }
+        this@references.forEach(collector::transformStatement)
+    }.contains(name.camelCase())
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : Expression> renameVariables(expr: T, renames: Map<String, String>): T {

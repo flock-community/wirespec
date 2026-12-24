@@ -1,65 +1,45 @@
-import {Wirespec} from '../Wirespec'
-
 export type TodoId = string;
 export const validateTodoId = (value: string) =>
   /^[0-9a-fA-F]{8}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{4}\b-[0-9a-fA-F]{12}$/g.test(value);
 
-import {Wirespec} from '../Wirespec'
-
 export type TodoNoRegex = string;
-export const validateTodoNoRegex = (value: string) =>
+export const validateTodoNoRegex = (_value: string) =>
   true;
-
-import {Wirespec} from '../Wirespec'
 
 export type TestInt = number;
-export const validateTestInt = (value: number) =>
+export const validateTestInt = (_value: number) =>
   true;
-
-import {Wirespec} from '../Wirespec'
 
 export type TestInt0 = number;
-export const validateTestInt0 = (value: number) =>
+export const validateTestInt0 = (_value: number) =>
   true;
-
-import {Wirespec} from '../Wirespec'
 
 export type TestInt1 = number;
 export const validateTestInt1 = (value: number) =>
   0 <= value;
 
-import {Wirespec} from '../Wirespec'
-
 export type TestInt2 = number;
 export const validateTestInt2 = (value: number) =>
   1 <= value && value <= 3;
 
-import {Wirespec} from '../Wirespec'
-
 export type TestNum = number;
-export const validateTestNum = (value: number) =>
+export const validateTestNum = (_value: number) =>
   true;
-
-import {Wirespec} from '../Wirespec'
 
 export type TestNum0 = number;
-export const validateTestNum0 = (value: number) =>
+export const validateTestNum0 = (_value: number) =>
   true;
-
-import {Wirespec} from '../Wirespec'
 
 export type TestNum1 = number;
 export const validateTestNum1 = (value: number) =>
   value <= 0.5;
 
-import {Wirespec} from '../Wirespec'
-
 export type TestNum2 = number;
 export const validateTestNum2 = (value: number) =>
   -0.2 <= value && value <= 0.5;
 
-import {Wirespec} from '../Wirespec'
-import {TodoId} from '../model/TodoId'
+import type {Wirespec} from '../Wirespec'
+import type {TodoId} from '../model/TodoId'
 
 export namespace TodoIdGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): TodoId {
@@ -67,8 +47,8 @@ export namespace TodoIdGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TodoNoRegex} from '../model/TodoNoRegex'
+import type {Wirespec} from '../Wirespec'
+import type {TodoNoRegex} from '../model/TodoNoRegex'
 
 export namespace TodoNoRegexGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): TodoNoRegex {
@@ -76,8 +56,8 @@ export namespace TodoNoRegexGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestInt} from '../model/TestInt'
+import type {Wirespec} from '../Wirespec'
+import type {TestInt} from '../model/TestInt'
 
 export namespace TestIntGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestInt {
@@ -85,8 +65,8 @@ export namespace TestIntGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestInt0} from '../model/TestInt0'
+import type {Wirespec} from '../Wirespec'
+import type {TestInt0} from '../model/TestInt0'
 
 export namespace TestInt0Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestInt0 {
@@ -94,8 +74,8 @@ export namespace TestInt0Generator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestInt1} from '../model/TestInt1'
+import type {Wirespec} from '../Wirespec'
+import type {TestInt1} from '../model/TestInt1'
 
 export namespace TestInt1Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestInt1 {
@@ -103,8 +83,8 @@ export namespace TestInt1Generator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestInt2} from '../model/TestInt2'
+import type {Wirespec} from '../Wirespec'
+import type {TestInt2} from '../model/TestInt2'
 
 export namespace TestInt2Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestInt2 {
@@ -112,8 +92,8 @@ export namespace TestInt2Generator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestNum} from '../model/TestNum'
+import type {Wirespec} from '../Wirespec'
+import type {TestNum} from '../model/TestNum'
 
 export namespace TestNumGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestNum {
@@ -121,8 +101,8 @@ export namespace TestNumGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestNum0} from '../model/TestNum0'
+import type {Wirespec} from '../Wirespec'
+import type {TestNum0} from '../model/TestNum0'
 
 export namespace TestNum0Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestNum0 {
@@ -130,8 +110,8 @@ export namespace TestNum0Generator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestNum1} from '../model/TestNum1'
+import type {Wirespec} from '../Wirespec'
+import type {TestNum1} from '../model/TestNum1'
 
 export namespace TestNum1Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestNum1 {
@@ -139,8 +119,8 @@ export namespace TestNum1Generator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TestNum2} from '../model/TestNum2'
+import type {Wirespec} from '../Wirespec'
+import type {TestNum2} from '../model/TestNum2'
 
 export namespace TestNum2Generator {
   export function generate(generator: Wirespec.Generator, path: string[]): TestNum2 {
@@ -148,13 +128,13 @@ export namespace TestNum2Generator {
   }
 }
 
-export {TodoId} from './TodoId'
-export {TodoNoRegex} from './TodoNoRegex'
-export {TestInt} from './TestInt'
-export {TestInt0} from './TestInt0'
-export {TestInt1} from './TestInt1'
-export {TestInt2} from './TestInt2'
-export {TestNum} from './TestNum'
-export {TestNum0} from './TestNum0'
-export {TestNum1} from './TestNum1'
-export {TestNum2} from './TestNum2'
+export type {TodoId} from './TodoId'
+export type {TodoNoRegex} from './TodoNoRegex'
+export type {TestInt} from './TestInt'
+export type {TestInt0} from './TestInt0'
+export type {TestInt1} from './TestInt1'
+export type {TestInt2} from './TestInt2'
+export type {TestNum} from './TestNum'
+export type {TestNum0} from './TestNum0'
+export type {TestNum1} from './TestNum1'
+export type {TestNum2} from './TestNum2'

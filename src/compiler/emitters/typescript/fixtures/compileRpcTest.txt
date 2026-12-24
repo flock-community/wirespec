@@ -1,14 +1,11 @@
-import {Wirespec} from '../Wirespec'
-
 export type User = {
   "name": string,
 }
-export function validateUser(obj: User): string[] {
+export function validateUser(_obj: User): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
-import {type User} from '../model'
+import type {User} from '../model'
 
 export namespace GetUser {
   export type Response = Result | Error
@@ -23,16 +20,14 @@ export namespace GetUser {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-
 export namespace Ping {
   export interface Service {
     ping(): Promise<string>;
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {User} from '../model/User'
+import type {Wirespec} from '../Wirespec'
+import type {User} from '../model/User'
 
 export namespace UserGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): User {
@@ -40,6 +35,6 @@ export namespace UserGenerator {
   }
 }
 
-export {User} from './User'
-export {GetUser} from './GetUser'
-export {Ping} from './Ping'
+export type {User} from './User'
+export type {GetUser} from './GetUser'
+export type {Ping} from './Ping'

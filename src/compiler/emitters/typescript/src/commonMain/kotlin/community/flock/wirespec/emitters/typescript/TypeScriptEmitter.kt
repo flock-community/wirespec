@@ -38,7 +38,6 @@ import community.flock.wirespec.compiler.core.ir.RawElement
 import community.flock.wirespec.compiler.core.ir.RawExpression
 import community.flock.wirespec.compiler.core.ir.Struct
 import community.flock.wirespec.compiler.core.ir.VariableReference
-import community.flock.wirespec.compiler.core.ir.collectCustomTypeNames
 import community.flock.wirespec.compiler.core.ir.import
 import community.flock.wirespec.compiler.core.ir.transform
 import community.flock.wirespec.compiler.core.ir.transformChildren
@@ -160,7 +159,7 @@ public open class TypeScriptEmitter : IrEmitter {
                 .map { (ns, defs) ->
                     Emitted(
                         "${ns}/index.${extension.value}",
-                        defs.joinToString("\n") { "export {${it.identifier.value}} from './${it.identifier.value}'" }
+                        defs.joinToString("\n") { "${it.exportKeyword()} {${it.identifier.value}} from './${it.identifier.value}'" }
                     )
                 }
         )
@@ -170,7 +169,7 @@ public open class TypeScriptEmitter : IrEmitter {
         val subPackageName = PackageName("") + definition
         return File(
             name = Name.of(subPackageName.toDir() + file.name.pascalCase().sanitizeSymbol()),
-            elements = listOf(import("../Wirespec", "Wirespec")) + file.elements
+            elements = listOfNotNull(wirespecImport("..").takeIf { definition is Endpoint }) + file.elements
         )
     }
 
@@ -219,13 +218,6 @@ public open class TypeScriptEmitter : IrEmitter {
         }
 
         val generatorOwnName = "${definition.identifier.value}Generator"
-        val customNames = generatorFile.collectCustomTypeNames()
-            .asSequence()
-            .filterNot { it.startsWith("Wirespec.") || it == "Wirespec" }
-            .filterNot { it == generatorOwnName }
-            .map { it.substringBefore('<') }
-            .distinct()
-            .toList()
         val generatorRefs = mutableSetOf<String>()
         generatorFile.transform {
             expression { expr, t ->
@@ -235,23 +227,19 @@ public open class TypeScriptEmitter : IrEmitter {
                 expr.transformChildren(t)
             }
         }
-        val generatorImports = (customNames.filter { it.endsWith("Generator") } + generatorRefs)
-            .distinct()
-            .map { import("./$it", it) }
-        val modelImports = customNames
-            .filterNot { it.endsWith("Generator") }
-            .map { import("../model/$it", it) }
+        val generatorImports = generatorRefs.map { import("./$it", it) }
+        val modelImport = definition.identifier.value.let { import("../model/$it", it, isTypeOnly = true) }
 
         val subPackageName = PackageName("") + "generator"
         return File(
             name = Name.of(subPackageName.toDir() + generatorFile.name.pascalCase().sanitizeSymbol()),
-            elements = listOf(import("../Wirespec", "Wirespec")) + modelImports + generatorImports + generatorFile.elements,
+            elements = listOf(wirespecImport(".."), modelImport) + generatorImports + generatorFile.elements,
         )
     }
 
     override fun emit(type: AstType, module: Module): File {
         val typeImports = type.importReferences().distinctBy { it.value }
-            .map { import("./${it.value}", it.value) }
+            .map { import("./${it.value}", it.value, isTypeOnly = true) }
         val file = type.convert()
             .sanitizeNames(modelSanitizationConfig)
         return if (typeImports.isNotEmpty()) file.copy(elements = typeImports + file.elements)
@@ -262,29 +250,25 @@ public open class TypeScriptEmitter : IrEmitter {
         enum.convert()
             .sanitizeNames(sanitizationConfig)
 
-    override fun emit(union: Union): File {
-        val imports = union.importReferences().distinctBy { it.value }
-            .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) }
-        val file = union.convert().sanitizeNames(sanitizationConfig)
-        return if (imports.isNotEmpty()) file.copy(elements = imports + file.elements)
-        else file
-    }
+    override fun emit(union: Union): File =
+        union.convert()
+            .sanitizeNames(sanitizationConfig)
+            .withModelImports(union)
 
     override fun emit(refined: Refined): File {
         val converted = refined.convert()
         val constraintExpr = refined.reference.convertConstraint(VariableReference(Name.of("value")))
         val validatorStr = TypeScriptGenerator.generateExpression(constraintExpr)
+        val parameterName = if (validatorStr == "true") "_value" else "value"
         return File(
             converted.name, listOf(
                 RawElement("export type ${converted.name.pascalCase()} = ${emitTypeScriptReference(refined.reference)};"),
-                RawElement("export const validate${refined.identifier.value} = (value: ${emitTypeScriptReference(refined.reference)}) =>\n  $validatorStr;"),
+                RawElement("export const validate${refined.identifier.value} = ($parameterName: ${emitTypeScriptReference(refined.reference)}) =>\n  $validatorStr;"),
             )
         )
     }
 
     override fun emit(endpoint: Endpoint): File {
-        val imports = endpoint.importReferences().distinctBy { it.value }
-            .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) }
         val hasRequestParams = endpoint.requestParameters().isNotEmpty()
 
         fun File.injectApiConst(): File = transform {
@@ -298,34 +282,25 @@ public open class TypeScriptEmitter : IrEmitter {
             .transform { apply(transformPatternSwitchToValueSwitch()) }
             .applyCallParamsIfNeeded()
             .injectApiConst()
+            .assertPathSegments()
             .copy(name = Name.of(endpoint.identifier.sanitize()))
             .sanitizeNames(sanitizationConfig)
-            .let {
-                if (imports.isNotEmpty()) it.copy(elements = imports + it.elements)
-                else it
-            }
+            .withModelImports(endpoint)
     }
 
     override fun emit(channel: Channel): File =
         channel.convert()
             .sanitizeNames(sanitizationConfig)
+            .withModelImports(channel)
 
-    override fun emit(rpc: Rpc): File = rpc.convert()
-        .sanitizeNames(sanitizationConfig)
-        .let { file ->
-            rpc.importReferences().distinctBy { it.value }
-                .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) }
-                .takeIf { it.isNotEmpty() }
-                ?.let { imports -> file.copy(elements = imports + file.elements) }
-                ?: file
-        }
+    override fun emit(rpc: Rpc): File =
+        rpc.convert()
+            .sanitizeNames(sanitizationConfig)
+            .withModelImports(rpc)
 
     override fun emitEndpointClient(endpoint: Endpoint): File {
         val endpointName = endpoint.identifier.value
         val methodName = endpointName.firstToLower()
-
-        val imports = endpoint.importReferences().distinctBy { it.value }
-            .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) }
 
         val params = buildEndpointParams(endpoint)
         val paramList = if (params.isNotEmpty()) "params: $endpointName.RequestParams" else ""
@@ -345,9 +320,8 @@ public open class TypeScriptEmitter : IrEmitter {
         return File(
             Name.of("client/${endpointName}Client"),
             buildList {
-                add(import("../Wirespec", "Wirespec"))
+                add(wirespecImport(".."))
                 add(import("../endpoint/$endpointName", endpointName))
-                addAll(imports)
                 add(RawElement(code))
             }
         )
@@ -375,12 +349,22 @@ public open class TypeScriptEmitter : IrEmitter {
         return File(
             Name.of("Client"),
             buildList {
-                add(import("./Wirespec", "Wirespec"))
+                add(wirespecImport("."))
                 addAll(clientImports)
                 add(RawElement(code))
             }
         )
     }
+
+    private fun wirespecImport(directory: String) = import("$directory/Wirespec", "Wirespec", isTypeOnly = true)
+
+    private fun File.withModelImports(definition: Definition): File = copy(
+        elements = definition.importReferences().distinctBy { it.value }
+            .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) } + elements
+    )
+
+    // Only the namespace of an endpoint has values in it, everything else exists at compile time only.
+    private fun Definition.exportKeyword() = if (this is Endpoint) "export" else "export type"
 
     private fun Identifier.sanitize() = "\"${value}\""
 

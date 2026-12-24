@@ -1,5 +1,6 @@
 package community.flock.wirespec.emitters.typescript
 
+import community.flock.wirespec.compiler.core.ir.ArrayIndexCall
 import community.flock.wirespec.compiler.core.ir.Assignment
 import community.flock.wirespec.compiler.core.ir.BinaryOp
 import community.flock.wirespec.compiler.core.ir.Case
@@ -9,6 +10,7 @@ import community.flock.wirespec.compiler.core.ir.FieldCall
 import community.flock.wirespec.compiler.core.ir.Interface
 import community.flock.wirespec.compiler.core.ir.Literal
 import community.flock.wirespec.compiler.core.ir.Name
+import community.flock.wirespec.compiler.core.ir.NullableGet
 import community.flock.wirespec.compiler.core.ir.Parameter
 import community.flock.wirespec.compiler.core.ir.RawElement
 import community.flock.wirespec.compiler.core.ir.RawExpression
@@ -51,6 +53,20 @@ internal fun <T : Element> T.bindCallToRequestParams(): T = transform {
                 ) ?: element
             },
         )
+    }
+}
+
+/**
+ * With `noUncheckedIndexedAccess`, `request.path[1]` may be undefined. The router only passes on a request that matches
+ * the path of the endpoint, so its segments are always there.
+ */
+internal fun <T : Element> T.assertPathSegments(): T = transform {
+    expression { expr, transformer ->
+        if (expr is ArrayIndexCall && (expr.receiver as? FieldCall)?.field == Name.of("path")) {
+            NullableGet(expr)
+        } else {
+            expr.transformChildren(transformer)
+        }
     }
 }
 

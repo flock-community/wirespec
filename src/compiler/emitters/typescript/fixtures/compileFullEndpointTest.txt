@@ -1,8 +1,8 @@
-import {Wirespec} from '../Wirespec'
-import {type Token} from '../model'
-import {type PotentialTodoDto} from '../model'
-import {type TodoDto} from '../model'
-import {type Error} from '../model'
+import type {Wirespec} from '../Wirespec'
+import type {Token} from '../model'
+import type {PotentialTodoDto} from '../model'
+import type {TodoDto} from '../model'
+import type {Error} from '../model'
 
 export namespace PutTodo {
   export type Path = {
@@ -31,9 +31,9 @@ export namespace PutTodo {
     headers: {"token": params["token"], "refreshToken": params["refreshToken"]},
     body: params.body,
   })
-  export type Response<T = unknown> = Response2XX | Response5XX | ResponseTodoDto | ResponseError
-  export type Response2XX<T = unknown> = Response200 | Response201
-  export type Response5XX<T = unknown> = Response500
+  export type Response<_T = unknown> = Response2XX | Response5XX | ResponseTodoDto | ResponseError
+  export type Response2XX<_T = unknown> = Response200 | Response201
+  export type Response5XX<_T = unknown> = Response500
   export type ResponseTodoDto = Response200 | Response201
   export type ResponseError = Response500
   export type Response200Headers = {}
@@ -85,7 +85,7 @@ export namespace PutTodo {
     return { method: _request.method, path: ['todos', serialization.serializePath(_request.path.id, "string")], queries: { 'done': serialization.serializeParam(_request.queries.done, "boolean"), 'name': _request.queries.name != null ? serialization.serializeParam(_request.queries.name, "string") : [] as string[] }, headers: { 'token': serialization.serializeParam(_request.headers.token, "Token"), 'Refresh-Token': _request.headers.refreshToken != null ? serialization.serializeParam(_request.headers.refreshToken, "Token") : [] as string[] }, body: serialization.serializeBody(_request.body, "PotentialTodoDto") };
   }
   export function fromRawRequest(serialization: Wirespec.Deserializer, _request: Wirespec.RawRequest): Request {
-    return request({"id": serialization.deserializePath(_request.path[1], "string"), "done": _request.queries['done'] != null ? serialization.deserializeParam(_request.queries['done'], "boolean") : (() => { throw new Error('Param done cannot be null') })(), "name": _request.queries['name'] != null ? serialization.deserializeParam(_request.queries['name'], "string") : undefined, "token": Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'token'.toLowerCase())?.[1] != null ? serialization.deserializeParam(Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'token'.toLowerCase())?.[1]!, "Token") : (() => { throw new Error('Param token cannot be null') })(), "refreshToken": Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'Refresh-Token'.toLowerCase())?.[1] != null ? serialization.deserializeParam(Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'Refresh-Token'.toLowerCase())?.[1]!, "Token") : undefined, "body": _request.body != null ? serialization.deserializeBody(_request.body, "PotentialTodoDto") : (() => { throw new Error('body is null') })()});
+    return request({"id": serialization.deserializePath(_request.path[1]!, "string"), "done": _request.queries['done'] != null ? serialization.deserializeParam(_request.queries['done'], "boolean") : (() => { throw new Error('Param done cannot be null') })(), "name": _request.queries['name'] != null ? serialization.deserializeParam(_request.queries['name'], "string") : undefined, "token": Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'token'.toLowerCase())?.[1] != null ? serialization.deserializeParam(Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'token'.toLowerCase())?.[1]!, "Token") : (() => { throw new Error('Param token cannot be null') })(), "refreshToken": Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'Refresh-Token'.toLowerCase())?.[1] != null ? serialization.deserializeParam(Object.entries(_request.headers).find(([k]) => k.toLowerCase() === 'Refresh-Token'.toLowerCase())?.[1]!, "Token") : undefined, "body": _request.body != null ? serialization.deserializeBody(_request.body, "PotentialTodoDto") : (() => { throw new Error('body is null') })()});
   }
   export function toRawResponse(serialization: Wirespec.Serializer, response: Response<unknown>): Wirespec.RawResponse {
     switch (response.status) {
@@ -138,52 +138,40 @@ export namespace PutTodo {
   } as const
 }
 
-import {Wirespec} from '../Wirespec'
-
 export type PotentialTodoDto = {
   "name": string,
   "done": boolean,
 }
-export function validatePotentialTodoDto(obj: PotentialTodoDto): string[] {
+export function validatePotentialTodoDto(_obj: PotentialTodoDto): string[] {
   return [] as string[];
 }
-
-import {Wirespec} from '../Wirespec'
 
 export type Token = {
   "iss": string,
 }
-export function validateToken(obj: Token): string[] {
+export function validateToken(_obj: Token): string[] {
   return [] as string[];
 }
-
-import {Wirespec} from '../Wirespec'
 
 export type TodoDto = {
   "id": string,
   "name": string,
   "done": boolean,
 }
-export function validateTodoDto(obj: TodoDto): string[] {
+export function validateTodoDto(_obj: TodoDto): string[] {
   return [] as string[];
 }
-
-import {Wirespec} from '../Wirespec'
 
 export type Error = {
   "code": number,
   "description": string,
 }
-export function validateError(obj: Error): string[] {
+export function validateError(_obj: Error): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
+import type {Wirespec} from '../Wirespec'
 import {PutTodo} from '../endpoint/PutTodo'
-import {type Token} from '../model'
-import {type PotentialTodoDto} from '../model'
-import {type TodoDto} from '../model'
-import {type Error} from '../model'
 
 export const putTodoClient = (serialization: Wirespec.Serialization, transportation: Wirespec.Transportation) => ({
   putTodo: async (params: PutTodo.RequestParams): Promise<PutTodo.Response<unknown>> => {
@@ -194,8 +182,8 @@ export const putTodoClient = (serialization: Wirespec.Serialization, transportat
   }
 })
 
-import {Wirespec} from '../Wirespec'
-import {PotentialTodoDto} from '../model/PotentialTodoDto'
+import type {Wirespec} from '../Wirespec'
+import type {PotentialTodoDto} from '../model/PotentialTodoDto'
 
 export namespace PotentialTodoDtoGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): PotentialTodoDto {
@@ -203,8 +191,8 @@ export namespace PotentialTodoDtoGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Token} from '../model/Token'
+import type {Wirespec} from '../Wirespec'
+import type {Token} from '../model/Token'
 
 export namespace TokenGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Token {
@@ -212,8 +200,8 @@ export namespace TokenGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {TodoDto} from '../model/TodoDto'
+import type {Wirespec} from '../Wirespec'
+import type {TodoDto} from '../model/TodoDto'
 
 export namespace TodoDtoGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): TodoDto {
@@ -221,8 +209,8 @@ export namespace TodoDtoGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Error} from '../model/Error'
+import type {Wirespec} from '../Wirespec'
+import type {Error} from '../model/Error'
 
 export namespace ErrorGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Error {
@@ -230,7 +218,7 @@ export namespace ErrorGenerator {
   }
 }
 
-import {Wirespec} from './Wirespec'
+import type {Wirespec} from './Wirespec'
 import {putTodoClient} from './client/PutTodoClient'
 
 export const client = (serialization: Wirespec.Serialization, transportation: Wirespec.Transportation) => ({
@@ -238,7 +226,7 @@ export const client = (serialization: Wirespec.Serialization, transportation: Wi
 })
 
 export {PutTodo} from './PutTodo'
-export {PotentialTodoDto} from './PotentialTodoDto'
-export {Token} from './Token'
-export {TodoDto} from './TodoDto'
-export {Error} from './Error'
+export type {PotentialTodoDto} from './PotentialTodoDto'
+export type {Token} from './Token'
+export type {TodoDto} from './TodoDto'
+export type {Error} from './Error'

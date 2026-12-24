@@ -1,9 +1,7 @@
-import {Wirespec} from '../Wirespec'
-
 export type MyAwesomeEnum = "ONE" | "Two" | "THREE_MORE" | "UnitedKingdom" | "-1" | "0" | "10" | "-999" | "88"
 
-import {Wirespec} from '../Wirespec'
-import {MyAwesomeEnum} from '../model/MyAwesomeEnum'
+import type {Wirespec} from '../Wirespec'
+import type {MyAwesomeEnum} from '../model/MyAwesomeEnum'
 
 export namespace MyAwesomeEnumGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): MyAwesomeEnum {
@@ -11,4 +9,4 @@ export namespace MyAwesomeEnumGenerator {
   }
 }
 
-export {MyAwesomeEnum} from './MyAwesomeEnum'
+export type {MyAwesomeEnum} from './MyAwesomeEnum'

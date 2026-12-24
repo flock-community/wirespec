@@ -1,5 +1,3 @@
-import {Wirespec} from '../Wirespec'
-
 export type Request = {
   "type": string,
   "url": string,
@@ -8,12 +6,12 @@ export type Request = {
   "headers": Record<string, string>,
   "body": Record<string, (string | undefined)[] | undefined> | undefined,
 }
-export function validateRequest(obj: Request): string[] {
+export function validateRequest(_obj: Request): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Request} from '../model/Request'
+import type {Wirespec} from '../Wirespec'
+import type {Request} from '../model/Request'
 
 export namespace RequestGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Request {
@@ -21,4 +19,4 @@ export namespace RequestGenerator {
   }
 }
 
-export {Request} from './Request'
+export type {Request} from './Request'
