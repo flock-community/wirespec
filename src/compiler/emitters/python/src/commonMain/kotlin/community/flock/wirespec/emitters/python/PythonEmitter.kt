@@ -30,6 +30,7 @@ import community.flock.wirespec.compiler.core.ir.Element
 import community.flock.wirespec.compiler.core.ir.File
 import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.ir.RawExpression
+import community.flock.wirespec.compiler.core.ir.VariableReference
 import community.flock.wirespec.compiler.core.ir.collectCustomTypeNames
 import community.flock.wirespec.compiler.core.ir.import
 import community.flock.wirespec.compiler.core.ir.raw
@@ -44,6 +45,7 @@ import community.flock.wirespec.compiler.core.ir.transformer.SanitizationConfig
 import community.flock.wirespec.compiler.core.ir.transformer.sanitizeEnumEntries
 import community.flock.wirespec.compiler.core.ir.transformer.sanitizeFieldName
 import community.flock.wirespec.compiler.core.ir.transformer.sanitizeNames
+import community.flock.wirespec.compiler.core.ir.transformer.sanitizeParameterName
 import community.flock.wirespec.compiler.core.ir.transformer.sortKey
 
 public open class PythonEmitter(
@@ -64,7 +66,7 @@ public open class PythonEmitter(
                 Name(listOf(sanitized))
             },
             parameterNameCase = { name -> Name(listOf(name.camelCase())) },
-            sanitizeSymbol = { it },
+            sanitizeSymbol = { it.sanitizeFirstIsDigit() },
             extraStatementTransforms = { stmt, tr ->
                 when (stmt) {
                     is ConstructorStatement -> ConstructorStatement(
@@ -73,6 +75,8 @@ public open class PythonEmitter(
                             .map { (k, v) -> sanitizationConfig.sanitizeFieldName(k) to tr.transformExpression(v) }
                             .toMap(),
                     )
+
+                    is VariableReference -> VariableReference(sanitizationConfig.sanitizeParameterName(stmt.name))
 
                     else -> stmt.transformChildren(tr)
                 }
@@ -287,13 +291,15 @@ public open class PythonEmitter(
         .mapIndexed { index, s -> if (index > 0) s.firstToUpper() else s }
         .joinToString("")
         .filter { it.isLetterOrDigit() || it == '_' }
-        .let { if (it.firstOrNull()?.isDigit() == true) "_$it" else it }
+        .sanitizeFirstIsDigit()
         .let { if (this is FieldIdentifier) it.sanitizeKeywords() else it }
+
+    private fun String.sanitizeFirstIsDigit() = if (firstOrNull()?.isDigit() == true) "_$this" else this
 
     private fun String.sanitizeKeywords() = if (this in reservedKeywords) "_$this" else this
 
     private fun String.sanitizeEnum() = split("-", ", ", ".", " ", "//").joinToString("_")
-        .let { if (it.firstOrNull()?.isDigit() == true) "_$it" else it }
+        .sanitizeFirstIsDigit()
 
     private fun buildImports(wirespecPath: String): List<Element> = listOf(
         import("__future__", "annotations"),

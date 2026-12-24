@@ -17,9 +17,11 @@ import community.flock.wirespec.compiler.test.CompileRefinedTest
 import community.flock.wirespec.compiler.test.CompileRpcTest
 import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
+import community.flock.wirespec.compiler.test.compile
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 import kotlin.test.Test
 
@@ -105,6 +107,23 @@ class PythonEmitterTest {
         val python = EmitterFixtures.compileFieldNameSanitizationTest
 
         CompileFieldNameSanitizationTest.compiler { PythonEmitter() } shouldBeRight python
+    }
+
+    @Test
+    fun endpointParametersThatAreNotIdentifiers() {
+        val source = """
+            |endpoint GetLine GET /lines/{`1st-line`: String}?{`2nd-line`: String, `from`: String}#{`3rd-line`: String} -> {
+            |  200 -> String #{`4th-line`: String}
+            |}
+        """.trimMargin()
+
+        val python = compile(source).invoke { PythonEmitter() }.shouldBeRight()
+
+        python shouldContain "async def get_line(self, _1stLine: str, _2ndLine: str, _from: str, _3rdLine: str)"
+        python shouldContain "request = Request(_1stLine=_1stLine, _2ndLine=_2ndLine, _from=_from, _3rdLine=_3rdLine)"
+        python shouldContain "self.queries = Queries(_2ndLine=_2ndLine, _from=_from)"
+        python shouldContain "'2nd-line': serialization.serializeParam(request.queries._2ndLine, str)"
+        python shouldContain "self.headers = Response200Headers(_4thLine=_4thLine)"
     }
 
     @Test

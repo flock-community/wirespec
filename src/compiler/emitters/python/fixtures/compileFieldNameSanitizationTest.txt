@@ -14,7 +14,7 @@ class FieldNames(Wirespec.Shape):
     houseNumber: str
     xApiKey: str
     hTTPVersion: str
-    1stLine: str
+    _1stLine: str
     BODY_TYPE: str
     type: str
     def validate(self) -> list[str]:
@@ -32,7 +32,7 @@ from ..model.FieldNames import FieldNames
 class FieldNamesGenerator:
     @staticmethod
     def generate(generator: Wirespec.Generator, path: list[str]) -> FieldNames:
-        return FieldNames(street=generator.generate(path + ['street'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), postalCode=generator.generate(path + ['postalCode'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), snake_cased=generator.generate(path + ['snake_cased'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), houseNumber=generator.generate(path + ['house-number'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), xApiKey=generator.generate(path + ['x-api-key'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), hTTPVersion=generator.generate(path + ['HTTP-version'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), 1stLine=generator.generate(path + ['1st-line'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), BODY_TYPE=generator.generate(path + ['BODY_TYPE'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), type=generator.generate(path + ['type'], Wirespec.GeneratorFieldString(regex=None, annotations=[])))
+        return FieldNames(street=generator.generate(path + ['street'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), postalCode=generator.generate(path + ['postalCode'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), snake_cased=generator.generate(path + ['snake_cased'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), houseNumber=generator.generate(path + ['house-number'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), xApiKey=generator.generate(path + ['x-api-key'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), hTTPVersion=generator.generate(path + ['HTTP-version'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), _1stLine=generator.generate(path + ['1st-line'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), BODY_TYPE=generator.generate(path + ['BODY_TYPE'], Wirespec.GeneratorFieldString(regex=None, annotations=[])), type=generator.generate(path + ['type'], Wirespec.GeneratorFieldString(regex=None, annotations=[])))
 
 from . import model
 from . import endpoint
