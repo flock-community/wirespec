@@ -23,10 +23,7 @@ public fun <T : Element> T.sanitizeNames(config: SanitizationConfig): T = transf
         field.copy(name = config.sanitizeFieldName(field.name))
     }
     parameters { param ->
-        val casedName = config.parameterNameCase(param.name)
-        val sanitized = config.sanitizeSymbol(casedName.value())
-        val escaped = if (sanitized in config.reservedKeywords) config.escapeKeyword(sanitized) else sanitized
-        param.copy(name = Name(listOf(escaped)))
+        param.copy(name = config.sanitizeParameterName(param.name))
     }
     statementAndExpression { stmt, tr ->
         val extra = config.extraStatementTransforms
@@ -45,5 +42,12 @@ public fun SanitizationConfig.sanitizeFieldName(name: Name): Name {
     val cased = fieldNameCase(name)
     val sanitized = sanitizeSymbol(cased.value())
     val escaped = if (escapeFieldKeywords && sanitized in reservedKeywords) escapeKeyword(sanitized) else sanitized
+    return Name(listOf(escaped))
+}
+
+public fun SanitizationConfig.sanitizeParameterName(name: Name): Name {
+    val cased = parameterNameCase(name)
+    val sanitized = sanitizeSymbol(cased.value())
+    val escaped = if (sanitized in reservedKeywords) escapeKeyword(sanitized) else sanitized
     return Name(listOf(escaped))
 }

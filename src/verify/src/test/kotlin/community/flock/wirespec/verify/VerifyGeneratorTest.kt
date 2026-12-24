@@ -2,6 +2,7 @@ package community.flock.wirespec.verify
 
 import community.flock.wirespec.compiler.test.CompileFieldNameSanitizationTest
 import community.flock.wirespec.compiler.test.CompileNestedTypeTest
+import community.flock.wirespec.emitters.python.PythonEmitter
 import community.flock.wirespec.emitters.typescript.TypeScriptEmitter
 import community.flock.wirespec.compiler.core.ir.ArrayIndexCall
 import community.flock.wirespec.compiler.core.ir.BinaryOp
@@ -73,9 +74,16 @@ class VerifyGeneratorTest : FunSpec({
         }
     }
 
-    // A TypeScript model has the wire names as its keys, also when they are not valid identifiers.
-    languages.values.filter { it.emitter is TypeScriptEmitter }.forEach { lang ->
-        test("generated test data keeps wire names - $lang") {
+    // A TypeScript model has the wire names as its keys, also when they are not valid identifiers. A Python model turns
+    // them into identifiers.
+    languages.values.mapNotNull { lang ->
+        when (lang.emitter) {
+            is TypeScriptEmitter -> lang to listOf("postalCode", "house-number", "HTTP-version", "1st-line")
+            is PythonEmitter -> lang to listOf("postalCode", "houseNumber", "hTTPVersion", "_1stLine")
+            else -> null
+        }
+    }.forEach { (lang, fieldNames) ->
+        test("generated test data has the field names of the model - $lang") {
             val testFile = file("GeneratorFieldNamesTest") {
                 generatorImports(lang, listOf("FieldNames"))
 
@@ -84,7 +92,7 @@ class VerifyGeneratorTest : FunSpec({
                         arg("generator", VariableReference("generator"))
                         arg("path", emptyList(string))
                     })
-                    listOf("postalCode", "house-number", "HTTP-version", "1st-line").forEach { fieldName ->
+                    fieldNames.forEach { fieldName ->
                         assertThat(
                             BinaryOp(
                                 FieldCall(VariableReference("fieldNames"), Name(listOf(fieldName))),
