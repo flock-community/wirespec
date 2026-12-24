@@ -16,6 +16,7 @@ import community.flock.wirespec.compiler.test.CompileRefinedTest
 import community.flock.wirespec.compiler.test.CompileRpcTest
 import community.flock.wirespec.compiler.test.CompileTypeTest
 import community.flock.wirespec.compiler.test.CompileUnionTest
+import community.flock.wirespec.compiler.test.compile
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
@@ -41,6 +42,20 @@ class TypeScriptEmitterTest {
         val typescript = EmitterFixtures.compileChannelTest
 
         CompileChannelTest.compiler { TypeScriptEmitter() } shouldBeRight typescript
+    }
+
+    @Test
+    fun channelImportsItsMessageType() {
+        val source = """
+            |channel Queue -> Message[]
+            |type Message { text: String }
+        """.trimMargin()
+
+        compile(source)({ TypeScriptEmitter() }).shouldBeRight() shouldStartWith """
+            |import type {Message} from '../model'
+            |
+            |export namespace Queue {
+        """.trimMargin()
     }
 
     @Test

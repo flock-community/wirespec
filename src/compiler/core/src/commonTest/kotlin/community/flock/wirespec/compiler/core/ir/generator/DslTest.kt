@@ -41,7 +41,7 @@ class DslTest {
         assertTrue(javaCode.contains("java.util.Optional<String> process(java.util.Optional<java.util.List<java.util.Optional<String>>> input)"))
 
         assertTrue(tsCode.contains("\"tags\": (string | undefined)[],"))
-        assertTrue(tsCode.contains("export function process(input: (string | undefined)[] | undefined): string | undefined"))
+        assertTrue(tsCode.contains("export function process(_input: (string | undefined)[] | undefined): string | undefined"))
     }
 
     @Test
@@ -195,7 +195,7 @@ class DslTest {
 
         assertTrue(javaCode.contains("java.util.concurrent.CompletableFuture<String> fetchData(Integer id) {"))
         assertTrue(pythonCode.contains("async def fetchData(id: int) -> str:"))
-        assertTrue(tsCode.contains("export async function fetchData(id: number): string {"))
+        assertTrue(tsCode.contains("export async function fetchData(_id: number): string {"))
     }
 
     @Test

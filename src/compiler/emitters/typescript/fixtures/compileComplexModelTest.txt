@@ -1,30 +1,21 @@
-import {Wirespec} from '../Wirespec'
-
 export type Email = string;
 export const validateEmail = (value: string) =>
   /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/g.test(value);
-
-import {Wirespec} from '../Wirespec'
 
 export type PhoneNumber = string;
 export const validatePhoneNumber = (value: string) =>
   /^\+[1-9]\d{1,14}$/g.test(value);
 
-import {Wirespec} from '../Wirespec'
-
 export type Tag = string;
 export const validateTag = (value: string) =>
   /^[a-z][a-z0-9-]{0,19}$/g.test(value);
-
-import {Wirespec} from '../Wirespec'
 
 export type EmployeeAge = number;
 export const validateEmployeeAge = (value: number) =>
   18 <= value && value <= 65;
 
-import {Wirespec} from '../Wirespec'
-import {Email} from './Email'
-import {PhoneNumber} from './PhoneNumber'
+import type {Email} from './Email'
+import type {PhoneNumber} from './PhoneNumber'
 import {validateEmail} from './Email'
 import {validatePhoneNumber} from './PhoneNumber'
 
@@ -36,10 +27,9 @@ export function validateContactInfo(obj: ContactInfo): string[] {
   return [...(!validateEmail(obj.email) ? ['email'] : [] as string[]), ...obj.phone != null ? (!validatePhoneNumber(obj.phone) ? ['phone'] : [] as string[]) : [] as string[]];
 }
 
-import {Wirespec} from '../Wirespec'
-import {EmployeeAge} from './EmployeeAge'
-import {ContactInfo} from './ContactInfo'
-import {Tag} from './Tag'
+import type {EmployeeAge} from './EmployeeAge'
+import type {ContactInfo} from './ContactInfo'
+import type {Tag} from './Tag'
 import {validateEmployeeAge} from './EmployeeAge'
 import {validateContactInfo} from './ContactInfo'
 import {validateTag} from './Tag'
@@ -54,8 +44,7 @@ export function validateEmployee(obj: Employee): string[] {
   return [...(!validateEmployeeAge(obj.age) ? ['age'] : [] as string[]), ...validateContactInfo(obj.contactInfo).map(e => `contactInfo.${e}`), ...obj.tags.flatMap((el, i) => (!validateTag(el) ? [`tags[${i}]`] : [] as string[]))];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Employee} from './Employee'
+import type {Employee} from './Employee'
 import {validateEmployee} from './Employee'
 
 export type Department = {
@@ -66,8 +55,7 @@ export function validateDepartment(obj: Department): string[] {
   return obj.employees.flatMap((el, i) => validateEmployee(el).map(e => `employees[${i}].${e}`));
 }
 
-import {Wirespec} from '../Wirespec'
-import {Department} from './Department'
+import type {Department} from './Department'
 import {validateDepartment} from './Department'
 
 export type Company = {
@@ -78,8 +66,8 @@ export function validateCompany(obj: Company): string[] {
   return obj.departments.flatMap((el, i) => validateDepartment(el).map(e => `departments[${i}].${e}`));
 }
 
-import {Wirespec} from '../Wirespec'
-import {Email} from '../model/Email'
+import type {Wirespec} from '../Wirespec'
+import type {Email} from '../model/Email'
 
 export namespace EmailGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Email {
@@ -87,8 +75,8 @@ export namespace EmailGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {PhoneNumber} from '../model/PhoneNumber'
+import type {Wirespec} from '../Wirespec'
+import type {PhoneNumber} from '../model/PhoneNumber'
 
 export namespace PhoneNumberGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): PhoneNumber {
@@ -96,8 +84,8 @@ export namespace PhoneNumberGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Tag} from '../model/Tag'
+import type {Wirespec} from '../Wirespec'
+import type {Tag} from '../model/Tag'
 
 export namespace TagGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Tag {
@@ -105,8 +93,8 @@ export namespace TagGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {EmployeeAge} from '../model/EmployeeAge'
+import type {Wirespec} from '../Wirespec'
+import type {EmployeeAge} from '../model/EmployeeAge'
 
 export namespace EmployeeAgeGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): EmployeeAge {
@@ -114,10 +102,8 @@ export namespace EmployeeAgeGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {ContactInfo} from '../model/ContactInfo'
-import {Email} from '../model/Email'
-import {PhoneNumber} from '../model/PhoneNumber'
+import type {Wirespec} from '../Wirespec'
+import type {ContactInfo} from '../model/ContactInfo'
 import {EmailGenerator} from './EmailGenerator'
 import {PhoneNumberGenerator} from './PhoneNumberGenerator'
 
@@ -127,11 +113,8 @@ export namespace ContactInfoGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Employee} from '../model/Employee'
-import {EmployeeAge} from '../model/EmployeeAge'
-import {ContactInfo} from '../model/ContactInfo'
-import {Tag} from '../model/Tag'
+import type {Wirespec} from '../Wirespec'
+import type {Employee} from '../model/Employee'
 import {EmployeeAgeGenerator} from './EmployeeAgeGenerator'
 import {ContactInfoGenerator} from './ContactInfoGenerator'
 import {TagGenerator} from './TagGenerator'
@@ -142,9 +125,8 @@ export namespace EmployeeGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Department} from '../model/Department'
-import {Employee} from '../model/Employee'
+import type {Wirespec} from '../Wirespec'
+import type {Department} from '../model/Department'
 import {EmployeeGenerator} from './EmployeeGenerator'
 
 export namespace DepartmentGenerator {
@@ -153,9 +135,8 @@ export namespace DepartmentGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Company} from '../model/Company'
-import {Department} from '../model/Department'
+import type {Wirespec} from '../Wirespec'
+import type {Company} from '../model/Company'
 import {DepartmentGenerator} from './DepartmentGenerator'
 
 export namespace CompanyGenerator {
@@ -164,11 +145,11 @@ export namespace CompanyGenerator {
   }
 }
 
-export {Email} from './Email'
-export {PhoneNumber} from './PhoneNumber'
-export {Tag} from './Tag'
-export {EmployeeAge} from './EmployeeAge'
-export {ContactInfo} from './ContactInfo'
-export {Employee} from './Employee'
-export {Department} from './Department'
-export {Company} from './Company'
+export type {Email} from './Email'
+export type {PhoneNumber} from './PhoneNumber'
+export type {Tag} from './Tag'
+export type {EmployeeAge} from './EmployeeAge'
+export type {ContactInfo} from './ContactInfo'
+export type {Employee} from './Employee'
+export type {Department} from './Department'
+export type {Company} from './Company'

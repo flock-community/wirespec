@@ -1,17 +1,15 @@
-import {Wirespec} from '../Wirespec'
-
 export type Message = {
   "payload": any,
   "metadata": any | undefined,
   "attachments": any[],
   "extensions": Record<string, any>,
 }
-export function validateMessage(obj: Message): string[] {
+export function validateMessage(_obj: Message): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
-import {Message} from '../model/Message'
+import type {Wirespec} from '../Wirespec'
+import type {Message} from '../model/Message'
 
 export namespace MessageGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): Message {
@@ -19,4 +17,4 @@ export namespace MessageGenerator {
   }
 }
 
-export {Message} from './Message'
+export type {Message} from './Message'

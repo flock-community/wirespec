@@ -1,11 +1,8 @@
-import {Wirespec} from '../Wirespec'
-
 export type DutchPostalCode = string;
 export const validateDutchPostalCode = (value: string) =>
   /^([0-9]{4}[A-Z]{2})$/g.test(value);
 
-import {Wirespec} from '../Wirespec'
-import {DutchPostalCode} from './DutchPostalCode'
+import type {DutchPostalCode} from './DutchPostalCode'
 import {validateDutchPostalCode} from './DutchPostalCode'
 
 export type Address = {
@@ -17,8 +14,7 @@ export function validateAddress(obj: Address): string[] {
   return (!validateDutchPostalCode(obj.postalCode) ? ['postalCode'] : [] as string[]);
 }
 
-import {Wirespec} from '../Wirespec'
-import {Address} from './Address'
+import type {Address} from './Address'
 import {validateAddress} from './Address'
 
 export type Person = {
@@ -30,8 +26,8 @@ export function validatePerson(obj: Person): string[] {
   return validateAddress(obj.address).map(e => `address.${e}`);
 }
 
-import {Wirespec} from '../Wirespec'
-import {DutchPostalCode} from '../model/DutchPostalCode'
+import type {Wirespec} from '../Wirespec'
+import type {DutchPostalCode} from '../model/DutchPostalCode'
 
 export namespace DutchPostalCodeGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): DutchPostalCode {
@@ -39,9 +35,8 @@ export namespace DutchPostalCodeGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Address} from '../model/Address'
-import {DutchPostalCode} from '../model/DutchPostalCode'
+import type {Wirespec} from '../Wirespec'
+import type {Address} from '../model/Address'
 import {DutchPostalCodeGenerator} from './DutchPostalCodeGenerator'
 
 export namespace AddressGenerator {
@@ -50,9 +45,8 @@ export namespace AddressGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {Person} from '../model/Person'
-import {Address} from '../model/Address'
+import type {Wirespec} from '../Wirespec'
+import type {Person} from '../model/Person'
 import {AddressGenerator} from './AddressGenerator'
 
 export namespace PersonGenerator {
@@ -61,6 +55,6 @@ export namespace PersonGenerator {
   }
 }
 
-export {DutchPostalCode} from './DutchPostalCode'
-export {Address} from './Address'
-export {Person} from './Person'
+export type {DutchPostalCode} from './DutchPostalCode'
+export type {Address} from './Address'
+export type {Person} from './Person'

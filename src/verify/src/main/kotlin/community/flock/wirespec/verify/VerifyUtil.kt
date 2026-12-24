@@ -104,6 +104,28 @@ internal class Language(
                 }
                 """.trimIndent()
         )
+        // The strictest settings a project can have, for the generated code only: the test files next to it do not meet them.
+        File(outputDir, "tsconfig.strict.json").writeText(
+            """
+                {
+                  "compilerOptions": {
+                    "strict": true,
+                    "noEmit": true,
+                    "target": "ES2022",
+                    "module": "ESNext",
+                    "moduleResolution": "bundler",
+                    "types": [],
+                    "isolatedModules": true,
+                    "verbatimModuleSyntax": true,
+                    "noFallthroughCasesInSwitch": true,
+                    "noUncheckedIndexedAccess": true,
+                    "noUnusedLocals": true,
+                    "noUnusedParameters": true
+                  },
+                  "include": ["./*/**/*.ts", "./Client.ts", "./Wirespec.ts"]
+                }
+                """.trimIndent()
+        )
     }
 
     fun generate(file: AstFile, outputDir: File) {
@@ -160,7 +182,7 @@ internal class Language(
             is PythonEmitter -> "python -m mypy --disable-error-code=empty-body --disable-error-code=arg-type /app/gen/"
             is RustEmitter -> "rm -rf /app/src/generated && cp -r /app/gen/community/flock/wirespec/generated /app/src/generated && printf 'mod generated;\\nfn main() {}\\n' > /app/src/main.rs && cd /app && cargo build"
             is ScalaEmitter -> "find /app/gen -name '*.scala' | xargs scala-cli compile"
-            is TypeScriptEmitter -> "cd /app/gen && tsc --noEmit"
+            is TypeScriptEmitter -> "cd /app/gen && tsc --noEmit && tsc --project tsconfig.strict.json"
             else -> error("Unknown language: ${emitter::class.simpleName}")
         }
         exec(verifyCommand)

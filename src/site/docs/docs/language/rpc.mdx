@@ -233,8 +233,7 @@ generates:
     </TabItem>
     <TabItem value="typescript" label="TypeScript">
         ```typescript title="rpc/GetUser.ts"
-        import {Wirespec} from '../Wirespec'
-        import {type User} from '../model'
+        import type {User} from '../model'
 
         export namespace GetUser {
           export type Response = Result | Error
@@ -251,8 +250,6 @@ generates:
         ```
 
         ```typescript title="rpc/Ping.ts"
-        import {Wirespec} from '../Wirespec'
-
         export namespace Ping {
           export interface Service {
             ping(): Promise<string>;

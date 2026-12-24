@@ -1,41 +1,35 @@
-import {Wirespec} from '../Wirespec'
-import {type UserAccountPassword} from '../model'
-import {type UserAccountToken} from '../model'
+import type {UserAccountPassword} from '../model'
+import type {UserAccountToken} from '../model'
 
 export type UserAccount = UserAccountPassword | UserAccountToken
-
-import {Wirespec} from '../Wirespec'
 
 export type UserAccountPassword = {
   "username": string,
   "password": string,
 }
-export function validateUserAccountPassword(obj: UserAccountPassword): string[] {
+export function validateUserAccountPassword(_obj: UserAccountPassword): string[] {
   return [] as string[];
 }
-
-import {Wirespec} from '../Wirespec'
 
 export type UserAccountToken = {
   "token": string,
 }
-export function validateUserAccountToken(obj: UserAccountToken): string[] {
+export function validateUserAccountToken(_obj: UserAccountToken): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
-import {UserAccount} from './UserAccount'
+import type {UserAccount} from './UserAccount'
 
 export type User = {
   "username": string,
   "account": UserAccount,
 }
-export function validateUser(obj: User): string[] {
+export function validateUser(_obj: User): string[] {
   return [] as string[];
 }
 
-import {Wirespec} from '../Wirespec'
-import {UserAccount} from '../model/UserAccount'
+import type {Wirespec} from '../Wirespec'
+import type {UserAccount} from '../model/UserAccount'
 import {UserAccountPasswordGenerator} from './UserAccountPasswordGenerator'
 import {UserAccountTokenGenerator} from './UserAccountTokenGenerator'
 
@@ -54,8 +48,8 @@ export namespace UserAccountGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {UserAccountPassword} from '../model/UserAccountPassword'
+import type {Wirespec} from '../Wirespec'
+import type {UserAccountPassword} from '../model/UserAccountPassword'
 
 export namespace UserAccountPasswordGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): UserAccountPassword {
@@ -63,8 +57,8 @@ export namespace UserAccountPasswordGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {UserAccountToken} from '../model/UserAccountToken'
+import type {Wirespec} from '../Wirespec'
+import type {UserAccountToken} from '../model/UserAccountToken'
 
 export namespace UserAccountTokenGenerator {
   export function generate(generator: Wirespec.Generator, path: string[]): UserAccountToken {
@@ -72,9 +66,8 @@ export namespace UserAccountTokenGenerator {
   }
 }
 
-import {Wirespec} from '../Wirespec'
-import {User} from '../model/User'
-import {UserAccount} from '../model/UserAccount'
+import type {Wirespec} from '../Wirespec'
+import type {User} from '../model/User'
 import {UserAccountGenerator} from './UserAccountGenerator'
 
 export namespace UserGenerator {
@@ -83,7 +76,7 @@ export namespace UserGenerator {
   }
 }
 
-export {UserAccount} from './UserAccount'
-export {UserAccountPassword} from './UserAccountPassword'
-export {UserAccountToken} from './UserAccountToken'
-export {User} from './User'
+export type {UserAccount} from './UserAccount'
+export type {UserAccountPassword} from './UserAccountPassword'
+export type {UserAccountToken} from './UserAccountToken'
+export type {User} from './User'
