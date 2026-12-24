@@ -1,5 +1,6 @@
 package community.flock.wirespec.verify
 
+import community.flock.wirespec.compiler.test.CompileFieldNameSanitizationTest
 import community.flock.wirespec.compiler.test.CompileNestedTypeTest
 import community.flock.wirespec.emitters.typescript.TypeScriptEmitter
 import community.flock.wirespec.compiler.core.ir.ArrayIndexCall
@@ -68,6 +69,35 @@ class VerifyGeneratorTest : FunSpec({
             }
 
             lang.start(name = "generator-test", fixture = CompileNestedTypeTest)
+            lang.run(testFile)
+        }
+    }
+
+    // A TypeScript model has the wire names as its keys, also when they are not valid identifiers.
+    languages.values.filter { it.emitter is TypeScriptEmitter }.forEach { lang ->
+        test("generated test data keeps wire names - $lang") {
+            val testFile = file("GeneratorFieldNamesTest") {
+                generatorImports(lang, listOf("FieldNames"))
+
+                main(statics = { raw(generatorCode(lang)) }) {
+                    assign("fieldNames", functionCall("generate", receiver = RawExpression("FieldNamesGenerator")) {
+                        arg("generator", VariableReference("generator"))
+                        arg("path", emptyList(string))
+                    })
+                    listOf("postalCode", "house-number", "HTTP-version", "1st-line").forEach { fieldName ->
+                        assertThat(
+                            BinaryOp(
+                                FieldCall(VariableReference("fieldNames"), Name(listOf(fieldName))),
+                                BinaryOp.Operator.EQUALS,
+                                Literal("string", Type.String),
+                            ),
+                            "$fieldName should be the deterministic string",
+                        )
+                    }
+                }
+            }
+
+            lang.start(name = "generator-field-names-test", fixture = CompileFieldNameSanitizationTest)
             lang.run(testFile)
         }
     }

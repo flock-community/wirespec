@@ -226,6 +226,8 @@ public object TypeScriptGenerator :
         else -> "$receiverStr[\"$field\"]"
     }
 
+    private fun String.toTsPropertyKey(): String = if (isBareTsIdentifier()) this else "\"$this\""
+
     private fun String.isBareTsIdentifier(): Boolean = isNotEmpty() &&
         (first().isLetter() || first() == '_' || first() == '$') &&
         all { it.isLetterOrDigit() || it == '_' || it == '$' }
@@ -534,7 +536,7 @@ public object TypeScriptGenerator :
             return "$funcName({$args})"
         }
         if (type == Type.Unit) return "undefined"
-        val named = namedArguments.map { "${it.key.value()}: ${it.value.emit()}" }.joinToString(", ")
+        val named = namedArguments.map { "${it.key.value().toTsPropertyKey()}: ${it.value.emit()}" }.joinToString(", ")
         return if (named.isEmpty()) "{}" else "{ $named }"
     }
 

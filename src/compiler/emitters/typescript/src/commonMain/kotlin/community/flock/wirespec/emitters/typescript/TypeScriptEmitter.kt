@@ -96,11 +96,18 @@ public open class TypeScriptEmitter : IrEmitter {
     }
 
     // Model bodies serialize with their property names as JSON keys, so keep the wire name verbatim
-    // (`house-number`) in the quoted key; endpoint structs keep camelCase.
+    // (`house-number`) in the quoted key; endpoint structs keep camelCase. A generator constructs a model, so it
+    // needs the same keys.
     private val modelSanitizationConfig: SanitizationConfig by lazy {
         sanitizationConfig.copy(
             fieldNameCase = { name -> Name(listOf(name.value())) },
             sanitizeSymbol = { it },
+            extraStatementTransforms = { stmt, tr ->
+                when (stmt) {
+                    is ConstructorStatement -> stmt.transformChildren(tr)
+                    else -> sanitizationConfig.extraStatementTransforms?.invoke(stmt, tr) ?: stmt.transformChildren(tr)
+                }
+            },
         )
     }
 
@@ -201,7 +208,7 @@ public open class TypeScriptEmitter : IrEmitter {
             }
             is Union -> definition.convertToGenerator()
             else -> return null
-        }.sanitizeNames(sanitizationConfig).transform {
+        }.sanitizeNames(modelSanitizationConfig).transform {
             expression { expr, t ->
                 if (expr is ConstructorStatement) {
                     val typeName = (expr.type as? LanguageType.Custom)?.name?.value()?.removePrefix("Wirespec.")
