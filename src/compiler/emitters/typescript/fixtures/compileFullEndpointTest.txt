@@ -226,6 +226,7 @@ export const client = (serialization: Wirespec.Serialization, transportation: Wi
 })
 
 export {PutTodo} from './PutTodo'
+
 export type {PotentialTodoDto} from './PotentialTodoDto'
 export type {Token} from './Token'
 export type {TodoDto} from './TodoDto'

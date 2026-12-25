@@ -1,8 +1,6 @@
 package community.flock.wirespec.emitters.typescript
 
-import arrow.core.NonEmptyList
 import community.flock.wirespec.compiler.core.emit.DEFAULT_SHARED_PACKAGE_STRING
-import community.flock.wirespec.compiler.core.emit.Emitted
 import community.flock.wirespec.compiler.core.emit.FileExtension
 import community.flock.wirespec.compiler.core.emit.Keywords
 import community.flock.wirespec.compiler.core.emit.PackageName
@@ -15,7 +13,6 @@ import community.flock.wirespec.compiler.core.parse.ast.Definition
 import community.flock.wirespec.compiler.core.parse.ast.Endpoint
 import community.flock.wirespec.compiler.core.parse.ast.Identifier
 import community.flock.wirespec.compiler.core.parse.ast.Module
-import community.flock.wirespec.compiler.core.parse.ast.Part
 import community.flock.wirespec.compiler.core.parse.ast.Reference
 import community.flock.wirespec.compiler.core.parse.ast.Refined
 import community.flock.wirespec.compiler.core.parse.ast.Rpc
@@ -42,6 +39,7 @@ import community.flock.wirespec.compiler.core.ir.import
 import community.flock.wirespec.compiler.core.ir.transform
 import community.flock.wirespec.compiler.core.ir.transformChildren
 import community.flock.wirespec.compiler.core.ir.emit.IrEmitter
+import community.flock.wirespec.compiler.core.ir.extension.IrExtension
 import community.flock.wirespec.compiler.core.ir.generator.Generator
 import community.flock.wirespec.compiler.core.ir.generator.TypeScriptGenerator
 import community.flock.wirespec.compiler.core.ir.transformer.SanitizationConfig
@@ -58,6 +56,8 @@ public open class TypeScriptEmitter : IrEmitter {
     override val generator: Generator = TypeScriptGenerator
 
     override val extension: FileExtension = FileExtension.TypeScript
+
+    override val extensions: List<IrExtension> = super.extensions + IrExtension { ir, ast -> ir + ast.indexFiles() }
 
     private val sanitizationConfig: SanitizationConfig by lazy {
         SanitizationConfig(
@@ -156,20 +156,6 @@ public open class TypeScriptEmitter : IrEmitter {
                 }
             }
     }
-
-    override fun emit(ast: AST, logger: Logger): NonEmptyList<Emitted> = super.emit(ast, logger)
-        .plus(
-            ast.modules
-                .flatMap { it.statements }
-                .filterNot { it is Part }
-                .groupBy { def -> def.namespace() }
-                .map { (ns, defs) ->
-                    Emitted(
-                        "${ns}/index.${extension.value}",
-                        defs.joinToString("\n") { "${it.exportKeyword()} {${it.identifier.value}} from './${it.identifier.value}'" }
-                    )
-                }
-        )
 
     override fun emit(definition: Definition, module: Module, logger: Logger): File {
         val file = super.emit(definition, module, logger)
@@ -369,6 +355,16 @@ public open class TypeScriptEmitter : IrEmitter {
         elements = definition.importReferences().distinctBy { it.value }
             .map { import(MODEL_IMPORT_PATH, it.value, isTypeOnly = true) } + elements
     )
+
+    private fun AST.indexFiles(): List<File> = modules
+        .flatMap { it.statements }
+        .groupBy { it.namespace() }
+        .map { (namespace, definitions) ->
+            File(
+                name = Name.of("$namespace/index"),
+                elements = definitions.map { RawElement("${it.exportKeyword()} {${it.identifier.value}} from './${it.identifier.value}'") },
+            )
+        }
 
     // Only the namespace of an endpoint has values in it, everything else exists at compile time only.
     private fun Definition.exportKeyword() = if (this is Endpoint) "export" else "export type"
