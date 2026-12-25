@@ -158,7 +158,8 @@ public object PythonGenerator :
 
     private fun Interface.emit(indent: Int, parents: List<Element> = emptyList(), qualifier: ((String) -> String)? = null): String {
         val p = extends.map { it.emit() }.toMutableList()
-        p.add("ABC")
+        // An enum cannot extend an ABC, because both have a metaclass, and without functions an interface has nothing abstract
+        if (elements.isNotEmpty()) p.add("ABC")
         if (typeParameters.isNotEmpty()) {
             p.add("Generic[${typeParameters.joinToString(", ") { it.type.emit() }}]")
         }
