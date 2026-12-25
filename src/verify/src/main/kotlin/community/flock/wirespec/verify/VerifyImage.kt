@@ -86,6 +86,49 @@ internal enum class VerifyImage {
                 .get()
         }
     },
+    /** With the MCP SDK of the language, and apart from the image without it, so other generated code stays free of dependencies. */
+    PYTHON_MCP {
+        override val image: String by lazy {
+            ImageFromDockerfile("wirespec-python-mcp-verify", false)
+                .withDockerfileFromBuilder { builder ->
+                    builder
+                        .from("python:3.12-slim")
+                        .run("pip install mypy mcp==2.4.1")
+                        .build()
+                }
+                .get()
+        }
+    },
+    RUST_MCP {
+        override val image: String by lazy {
+            ImageFromDockerfile("wirespec-rust-mcp-verify", false)
+                .withDockerfileFromBuilder { builder ->
+                    builder
+                        // The first version of Rust that rmcp supports
+                        .from("rust:1.88-slim")
+                        .run(
+                            "cargo init /app --name app && cd /app && " +
+                                "cargo add rmcp@3.17.0 --features transport-streamable-http-server && " +
+                                "cargo add regex serde serde_json tokio http http-body-util bytes --features serde/derive,tokio/full && " +
+                                "cargo build"
+                        )
+                        .build()
+                }
+                .get()
+        }
+    },
+    TYPESCRIPT_MCP {
+        override val image: String by lazy {
+            ImageFromDockerfile("wirespec-typescript-mcp-verify", false)
+                .withDockerfileFromBuilder { builder ->
+                    builder
+                        .from("node:20-slim")
+                        .run("npm install -g typescript@6.0.3 tsx@4.23.0 && npm install --prefix /app @modelcontextprotocol/server@2.6.0 @types/node@20")
+                        .build()
+                }
+                .get()
+        }
+    },
     TYPESCRIPT {
         override val image: String by lazy {
             ImageFromDockerfile("wirespec-typescript-verify", false)

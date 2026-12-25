@@ -8,6 +8,7 @@ group_id = "community.flock.wirespec"
 intellij = "2.11.0"
 jackson2 = "2.20.1"
 jackson3 = "3.1.4"
+mcp_java = "2.2.1"
 java = "17"
 junit4 = "4.13.2"
 junit_launcher = "1.11.3"
@@ -60,6 +61,8 @@ jackson2_jdk8 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jdk8
 jackson2_kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin", version.ref = "jackson2" }
 jackson3_databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson3" }
 jackson3_kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson3" }
+mcp_java_core = { module = "io.modelcontextprotocol.sdk:mcp-core", version.ref = "mcp_java" }
+mcp_java_jackson2 = { module = "io.modelcontextprotocol.sdk:mcp-json-jackson2", version.ref = "mcp_java" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 junit_launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit_launcher" }
 kotest_runner_junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
