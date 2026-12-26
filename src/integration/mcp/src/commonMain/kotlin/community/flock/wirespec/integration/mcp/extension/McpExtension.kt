@@ -13,7 +13,8 @@ import community.flock.wirespec.compiler.core.parse.ast.AST
  * the endpoint of a tool through a `Wirespec.Transportation`. So unlike other generated code, `McpTools` depends on a
  * library: the official Java SDK for Java, Kotlin and Scala, and the official SDK of the language for TypeScript, Python
  * and Rust. `McpDefinition` holds the tools, with the JSON Schemas of their arguments, which are written when the
- * contract is compiled.
+ * contract is compiled. `McpHandlers` is a transportation that calls the handlers of the endpoints in the application
+ * itself, instead of over the network.
  *
  * Annotations say what the contract itself cannot:
  *

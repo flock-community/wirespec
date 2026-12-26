@@ -81,7 +81,7 @@ private fun function(name: String, type: Type, value: Expression): Function = Fu
 
 private fun toolName(index: Int): Name = Name("tool$index")
 
-private fun Endpoint.Segment.template(): String = when (this) {
+internal fun Endpoint.Segment.template(): String = when (this) {
     is Endpoint.Segment.Literal -> value
     is Endpoint.Segment.Param -> "{${identifier.value}}"
 }

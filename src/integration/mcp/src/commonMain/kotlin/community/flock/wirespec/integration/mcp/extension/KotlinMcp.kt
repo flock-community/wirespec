@@ -16,6 +16,7 @@ internal object KotlinMcp : McpDialect {
     override fun extend(ir: IR, packageName: PackageName, server: McpServer, tools: List<McpTool>): IR = ir + listOf(
         LanguageFile(Name.of(packageName.toDir() + MCP_DEFINITION), listOf(Package(packageName.value), mcpDefinition(server, tools))),
         LanguageFile(Name.of(packageName.toDir() + MCP_TOOLS), listOf(RawElement("package ${packageName.value}\n\n$SOURCE\n"))),
+        kotlinHandlers(packageName, tools),
     )
 
     private val SOURCE = """
@@ -29,8 +30,9 @@ internal object KotlinMcp : McpDialect {
         |import io.modelcontextprotocol.spec.McpStatelessServerTransport
         |import java.util.Base64
         |import java.util.UUID
+        |import kotlin.coroutines.AbstractCoroutineContextElement
         |import kotlin.coroutines.Continuation
-        |import kotlin.coroutines.EmptyCoroutineContext
+        |import kotlin.coroutines.ContinuationInterceptor
         |import kotlin.coroutines.startCoroutine
         |import reactor.core.publisher.Mono
         |
@@ -65,7 +67,15 @@ internal object KotlinMcp : McpDialect {
         |  }
         |
         |  private fun <T : Any> mono(block: suspend () -> T): Mono<T> = Mono.create { sink ->
-        |    block.startCoroutine(Continuation(EmptyCoroutineContext) { result -> result.fold({ sink.success(it) }, { sink.error(it) }) })
+        |    block.startCoroutine(Continuation(SameThread) { result -> result.fold({ sink.success(it) }, { sink.error(it) }) })
+        |  }
+        |
+        |  /**
+        |   * Keeps a call on the thread of the MCP request, which holds the login and the transaction of the caller. Without an
+        |   * interceptor, a library such as Spring starts a coroutine for the call on another thread.
+        |   */
+        |  private object SameThread : AbstractCoroutineContextElement(ContinuationInterceptor), ContinuationInterceptor {
+        |    override fun <T> interceptContinuation(continuation: Continuation<T>): Continuation<T> = continuation
         |  }
         |
         |  private suspend fun call(tool: McpDefinition.Tool, arguments: Map<String, Any?>, headers: Map<String, List<String>>): McpSchema.CallToolResult = try {

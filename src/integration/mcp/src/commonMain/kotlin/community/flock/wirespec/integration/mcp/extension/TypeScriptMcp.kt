@@ -12,6 +12,7 @@ internal object TypeScriptMcp : McpDialect {
     override fun extend(ir: IR, packageName: PackageName, server: McpServer, tools: List<McpTool>): IR = ir + listOf(
         LanguageFile(Name.of(MCP_DEFINITION), listOf(mcpDefinition(server, tools))),
         LanguageFile(Name.of(MCP_TOOLS), listOf(RawElement(SOURCE + "\n"))),
+        typeScriptHandlers(tools),
     )
 
     private val SOURCE = """

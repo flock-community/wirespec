@@ -22,6 +22,7 @@ example of a server.
 | `McpTool.kt`, `JsonSchema.kt`    | The tools and the JSON Schemas of their arguments, from the AST                           |
 | `McpDefinition.kt`               | The generated `McpDefinition`, written with the IR DSL, so it is the same in all languages |
 | `JavaMcp.kt`, `KotlinMcp.kt`, ... | The generated `McpTools`, the link between the tools and the SDK of one language           |
+| `McpHandlers.kt`                 | The generated `McpHandlers`, which lets a tool call the handlers in the application itself |
 
 ## Tests
 

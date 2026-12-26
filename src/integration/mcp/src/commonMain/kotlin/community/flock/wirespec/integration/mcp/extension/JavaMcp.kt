@@ -13,6 +13,7 @@ internal object JavaMcp : McpDialect {
     override fun extend(ir: IR, packageName: PackageName, server: McpServer, tools: List<McpTool>): IR = ir + listOf(
         LanguageFile(Name.of(packageName.toDir() + MCP_DEFINITION), listOf(Package(packageName.value), mcpDefinition(server, tools))),
         LanguageFile(Name.of(packageName.toDir() + MCP_TOOLS), listOf(RawElement("package ${packageName.value};\n\n$SOURCE\n"))),
+        javaHandlers(packageName, tools),
     )
 
     private val SOURCE = """

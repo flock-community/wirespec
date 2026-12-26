@@ -1,6 +1,7 @@
 package community.flock.wirespec.integration.mcp.extension
 
 import community.flock.wirespec.compiler.core.emit.PackageName
+import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Annotation
 import community.flock.wirespec.compiler.core.parse.ast.Endpoint
@@ -33,6 +34,7 @@ internal data class McpServer(val name: String, val version: String, val instruc
 /** An endpoint as a tool: its [definition] is the JSON that `tools/list` answers with, the rest is what a call needs. */
 internal data class McpTool(
     val name: String,
+    val endpoint: Name,
     val definition: String,
     val method: String,
     val path: List<Endpoint.Segment>,
@@ -41,6 +43,7 @@ internal data class McpTool(
     val body: McpBody?,
     val required: List<String>,
     val responseHeaders: List<String>,
+    val binaryStatuses: List<String>,
 ) {
     val arguments: List<String> = path.filterIsInstance<Endpoint.Segment.Param>().map { it.identifier.value } + queries + headers + listOfNotNull(body?.let { BODY })
 }
@@ -100,6 +103,7 @@ private fun Endpoint.toTool(schemas: JsonSchemas): McpTool {
     }
     return McpTool(
         name = name,
+        endpoint = Name.of(identifier.value),
         definition = jsonObject(
             "name" to name.toJson(),
             "title" to title.toJson(),
@@ -125,6 +129,7 @@ private fun Endpoint.toTool(schemas: JsonSchemas): McpTool {
         body = body,
         required = required,
         responseHeaders = responses.flatMap { it.headers.fields }.map { it.identifier.value }.filterNot { it.equals("Content-Type", ignoreCase = true) }.distinct(),
+        binaryStatuses = responses.filter { it.content?.isBytes() ?: false }.map { it.status },
     )
 }
 
@@ -166,6 +171,8 @@ private fun Reference.isFile(): Boolean = when (this) {
     is Reference.Iterable -> (reference as? Reference.Primitive)?.isFile() ?: false
     is Reference.Any, is Reference.Custom, is Reference.Dict, is Reference.Unit -> false
 }
+
+private fun Reference.isBytes(): Boolean = this is Reference.Primitive && type is Reference.Primitive.Type.Bytes && !isNullable
 
 private fun Reference.isString(): Boolean = this is Reference.Primitive && type is Reference.Primitive.Type.String
 

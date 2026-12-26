@@ -16,6 +16,7 @@ internal object PythonMcp : McpDialect {
             listOf(RawElement(DEFINITION_IMPORTS), mcpDefinition(server, tools, qualifier = RawExpression(MCP_DEFINITION))),
         ),
         LanguageFile(Name.of(packageName.toDir() + MCP_TOOLS), listOf(RawElement(SOURCE + "\n"))),
+        pythonHandlers(packageName, tools),
     )
 
     private const val DEFINITION_IMPORTS = "from __future__ import annotations\nfrom dataclasses import dataclass\nfrom typing import Optional\n\n"

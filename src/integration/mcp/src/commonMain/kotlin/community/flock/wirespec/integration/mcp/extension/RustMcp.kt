@@ -9,18 +9,19 @@ import community.flock.wirespec.compiler.core.ir.File as LanguageFile
 
 /**
  * Rust uses the official SDK, the crate `rmcp`, and reads JSON with the `serde_json` that it exports. Its base64 is
- * written out here, as `rmcp` does not export one. Both files are modules, declared in the `mod.rs` of the root.
+ * written out here, as `rmcp` does not export one. The files are modules, declared in the `mod.rs` of the root.
  */
 internal object RustMcp : McpDialect {
 
-    private val MODULES = listOf("mcp_definition", "mcp_tools")
+    private val MODULES = listOf("mcp_definition", "mcp_tools", "mcp_handlers")
 
     override fun extend(ir: IR, packageName: PackageName, server: McpServer, tools: List<McpTool>): IR = ir
         .map { element -> (element as? LanguageFile)?.takeIf { it.name.value() == packageName.toDir() + "mod" }?.withModules() ?: element }
         .plus(
             listOf(
                 LanguageFile(Name.of(packageName.toDir() + MODULES.first()), listOf(mcpDefinition(server, tools))),
-                LanguageFile(Name.of(packageName.toDir() + MODULES.last()), listOf(RawElement(SOURCE + "\n"))),
+                LanguageFile(Name.of(packageName.toDir() + MODULES[1]), listOf(RawElement(SOURCE + "\n"))),
+                rustHandlers(packageName, tools),
             ),
         )
 

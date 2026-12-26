@@ -31,7 +31,7 @@ class McpExtensionTest {
     private val packageName = PackageName("community.flock.generated")
 
     @Test
-    fun writesTheDefinitionAndTheToolsInEverySupportedLanguage() {
+    fun writesTheDefinitionTheToolsAndTheHandlersInEverySupportedLanguage() {
         mapOf(
             JavaEmitter(packageName) to "community/flock/generated/McpTools.java",
             KotlinEmitter(packageName) to "community/flock/generated/McpTools.kt",
@@ -41,7 +41,7 @@ class McpExtensionTest {
             RustEmitter(packageName) to "community/flock/generated/mcp_tools.rs",
         ).forEach { (emitter, tools) ->
             emit("endpoint GetPets GET /pets -> { 200 -> String }", emitter = emitter).map { it.file } shouldContainAll
-                listOf(tools, tools.replace("McpTools", "McpDefinition").replace("mcp_tools", "mcp_definition"))
+                listOf("Definition", "Tools", "Handlers").map { tools.replace("McpTools", "Mcp$it").replace("mcp_tools", "mcp_${it.lowercase()}") }
         }
     }
 

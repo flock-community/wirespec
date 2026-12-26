@@ -16,6 +16,8 @@ import io.modelcontextprotocol.json.McpJsonDefaults
 import io.modelcontextprotocol.server.McpStatelessServerHandler
 import io.modelcontextprotocol.spec.McpSchema
 import io.modelcontextprotocol.spec.McpStatelessServerTransport
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import reactor.core.publisher.Mono
 import java.util.Base64
 import kotlin.test.Test
@@ -178,6 +180,22 @@ class McpToolsTest {
     @Test
     fun reportsAFailureWithoutTellingTheClientWhatWentWrong() {
         server { error("db.internal is down") }.call("GetPetById", """{"id":"1"}""") shouldBe refusal("The call failed, it may or may not have been carried out")
+    }
+
+    @Test
+    fun keepsACallOnTheThreadOfTheRequest() {
+        val threads = mutableListOf<Thread>()
+        val transport = InMemoryTransport()
+        McpTools(
+            {
+                coroutineScope { launch { threads.add(Thread.currentThread()) } }
+                Wirespec.RawResponse(200, emptyMap(), null)
+            },
+        ) { emptyMap() }.server(transport)
+
+        transport.call("GetPetById", """{"id":"1"}""")
+
+        threads shouldBe listOf(Thread.currentThread())
     }
 
     private fun server(response: Wirespec.RawResponse = Wirespec.RawResponse(200, emptyMap(), null)): InMemoryTransport = server {

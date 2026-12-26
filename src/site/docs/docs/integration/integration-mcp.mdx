@@ -24,7 +24,9 @@ The official MCP SDK of your language runs the server and speaks the protocol. W
 - **`McpDefinition`** holds the tools: their names, their descriptions and the JSON Schemas of their arguments. They are
   written when the contract is compiled, so the server does not need the contract, or an OpenAPI document, when it runs.
 - **`McpTools`** hands those tools to the SDK. A call of a tool becomes a request to its endpoint, which goes through a
-  `Wirespec.Transportation` of your own.
+  `Wirespec.Transportation`.
+- **`McpHandlers`** is such a transportation, for a server that runs in the application of the API itself. It calls the
+  handlers of the endpoints directly, without a request over the network.
 
 The arguments of a tool are the path parameters, queries and headers of its endpoint by their names in the contract, and
 `body` for the content of the request.
@@ -47,7 +49,7 @@ The generated code depends on the SDK, so add it to your project:
 wirespec compile -i ./wirespec -o ./src/generated -l Kotlin --shared -e Mcp
 ```
 
-`McpTools` takes two things: the transportation that calls the API, and a function that takes the headers to send along from
+`McpTools` takes two things: the transportation that reaches the API, and a function that takes the headers to send along from
 the MCP request. With the credentials of the caller in those headers, a tool can do what that user may do, and no more.
 
 <Tabs>
@@ -132,6 +134,62 @@ The generated tools do not check who the caller is. Let only requests with valid
 [authorization chapter](https://modelcontextprotocol.io/specification/latest/basic/authorization) of the protocol
 describes, and give those credentials to the API.
 :::
+
+### In the application itself
+
+When the application that has the API also runs the MCP server, a tool does not need HTTP: `McpHandlers` calls the
+implementation of the generated `Handler` of its endpoint, such as a Spring controller. It is a transportation, so it takes the
+place of an HTTP client. The serialization reads the arguments, and writes the answer.
+
+<Tabs>
+  <TabItem value="java" label="Java">
+    ```java
+    // In Spring, inject a List<Wirespec.Handler>: every controller that implements a Handler is in it
+    new McpTools(new McpHandlers(handlers, serialization), context -> Map.of()).server(transport);
+    ```
+  </TabItem>
+  <TabItem value="kotlin" label="Kotlin">
+    ```kotlin
+    // In Spring, inject a List<Wirespec.Handler>: every controller that implements a Handler is in it
+    McpTools(McpHandlers(handlers, serialization)) { emptyMap() }.server(transport)
+    ```
+  </TabItem>
+  <TabItem value="scala" label="Scala">
+    ```scala
+    // The last argument runs the effect of your handlers, here a Future
+    val controllers = new McpHandlers[Future](handlers, serialization, [A] => (answer: Future[A]) => Await.result(answer, 30.seconds))
+    new McpTools(controllers, _ => Map.empty).server(transport)
+    ```
+  </TabItem>
+  <TabItem value="typescript" label="TypeScript">
+    ```typescript
+    const handlers: McpHandlers = {getPets: async (request) => GetPets.response200({body: []}), /* ... */}
+    const handler = createMcpHandler(() => mcpServer(mcpHandlers(handlers, serialization), () => ({})))
+    ```
+  </TabItem>
+  <TabItem value="python" label="Python">
+    ```python
+    tools = McpTools(McpHandlers([PetController(), PhotoController()], serialization), lambda context: {})
+    ```
+  </TabItem>
+  <TabItem value="rust" label="Rust">
+    ```rust
+    // One type implements the handlers of all endpoints
+    let tools = McpTools { transportation: McpHandlers { handlers, serialization }, headers: |_| HashMap::new() };
+    ```
+  </TabItem>
+</Tabs>
+
+- Every tool needs one handler. The compilers of TypeScript and Rust check that; in the other languages the application does
+  not start without it, and tells which one is missing. Leave out an endpoint without a handler with `@McpIgnore`.
+- A handler that throws has no status. Wrap `McpHandlers` in a transportation of your own to turn an exception into an answer,
+  such as a 403 for an access check, and to log the rest.
+- In Java and Kotlin, a handler starts on the thread of the MCP request. So what your framework keeps per thread, such as the
+  login in Spring Security, is there: annotations such as `@PreAuthorize` do their work. In Scala the call runs on another
+  thread.
+- The bytes of a response are a file. Its type is the `Content-Type` header of the response in the contract, if it has one.
+- Do not use `@OpenAPIContentType("multipart/form-data")` here, unless your serialization reads forms. Without it, `Bytes` in
+  a body are a base64 string in the JSON.
 
 ## Annotations
 

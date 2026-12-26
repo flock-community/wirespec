@@ -31,14 +31,18 @@ import java.io.File
 
 /**
  * Has the same conversations with the generated MCP tools of every language. They run in the MCP SDK of that language,
- * in the `Conversation` program of `resources/mcp`, whose endpoints answer with the request they get.
+ * in the programs of `resources/mcp`: the endpoints of `Conversation` answer with the request they get, and the tools of
+ * `Handlers` call the handlers of the endpoints in the program itself.
  */
 class VerifyMcpTest : FunSpec({
 
     mcpLanguages.filterKeys { it in languages }.forEach { (name, language) ->
-        conversations.forEachIndexed { index, conversation ->
-            test("${conversation.name} - $name") {
-                conversation.check(language.results[index])
+        programs.forEach { program ->
+            val run = McpRun(language, program)
+            program.conversations.forEachIndexed { index, conversation ->
+                test("${conversation.name} - $name") {
+                    conversation.check(run.results[index])
+                }
             }
         }
     }
@@ -48,7 +52,10 @@ private val json = ObjectMapper()
 
 private class Conversation(val name: String, val request: JsonNode, val check: (JsonNode) -> Unit)
 
-private val conversations = listOf(
+/** A program of `resources/mcp`, which has the [conversations] with the tools of the [contract]. */
+private class McpProgram(val name: String, val contract: String, val packageName: PackageName, val conversations: List<Conversation>)
+
+private val transportationConversations = listOf(
     conversation("introduces the server", "initialize", """{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}""") {
         it["serverInfo"] shouldBe json.readTree("""{"name":"petstore","version":"2.1.0"}""")
         it["instructions"].asText() shouldBe "Pets and their photos.\n\n- A pet is identified by its id."
@@ -108,6 +115,25 @@ private val conversations = listOf(
     call("refuses an argument that the tool does not take", "GetPetById", """{"id":"1","name":"Rex"}""") { it["isError"].asBoolean() shouldBe true },
 )
 
+private val handlerConversations = listOf(
+    call("reads the arguments for a handler", "GetNote", """{"id":"a/b","lines":2}""") { it shouldBe answer("Note a/b, lines 2", "x-total: 3", isError = false) },
+    call("leaves out an argument for a handler", "GetNote", """{"id":"1"}""") { it shouldBe answer("Note 1, lines null", "x-total: 3", isError = false) },
+    call("prefers the endpoint without a parameter", "GetLatestNote", "{}") { it shouldBe answer("The latest note", isError = false) },
+    call("tells what a handler refuses", "GetNote", """{"id":"none"}""") { it shouldBe answer("HTTP 404 No such note", isError = true) },
+    call("reads the body and the headers for a handler", "PutNote", """{"id":"1","Editor":"Ann","body":"Milk & \"eggs\""}""") { it shouldBe answer("Done (HTTP 204)", isError = false) },
+    call("shows the image of a handler", "GetPicture", """{"id":"1"}""") {
+        it shouldBe json.readTree("""{"content":[{"type":"image","data":"/wAB","mimeType":"image/png"}],"isError":false}""")
+    },
+    call("embeds the bytes of a handler", "GetArchive", """{"id":"1"}""") {
+        it shouldBe json.readTree("""{"content":[{"type":"resource","resource":{"uri":"tool://GetArchive","mimeType":"application/octet-stream","blob":"/wABAg=="}}],"isError":false}""")
+    },
+)
+
+private val programs = listOf(
+    McpProgram("Conversation", contract = "petstore.ws", PackageName("com.acme.petstore"), transportationConversations),
+    McpProgram("Handlers", contract = "notes.ws", PackageName("com.acme.notes"), handlerConversations),
+)
+
 private fun conversation(name: String, method: String, params: String, check: (JsonNode) -> Unit) =
     Conversation(name, json.readTree("""{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}"""), check)
 
@@ -125,10 +151,8 @@ private fun JsonNode.shouldAnswer(vararg request: String, header: String? = null
     this["isError"].asBoolean() shouldBe false
 }
 
-private fun answer(text: String, isError: Boolean): JsonNode =
-    json.valueToTree(mapOf("content" to listOf(mapOf("type" to "text", "text" to text)), "isError" to isError))
-
-private val packageName = PackageName("com.acme.petstore")
+private fun answer(vararg texts: String, isError: Boolean): JsonNode =
+    json.valueToTree(mapOf("content" to texts.map { mapOf("type" to "text", "text" to it) }, "isError" to isError))
 
 private val mcpLanguages = mapOf(
     "java-17" to java("eclipse-temurin:17-jdk"),
@@ -136,73 +160,78 @@ private val mcpLanguages = mapOf(
     "kotlin-1" to kotlin(VerifyImage.KOTLIN_1),
     "kotlin-2" to kotlin(VerifyImage.KOTLIN_2),
     "scala" to McpLanguage(
-        emitter = ScalaEmitter(packageName, EmitShared(true)),
+        emitter = { ScalaEmitter(it, EmitShared(true)) },
         image = { VerifyImage.SCALA.image },
-        run = "scala-cli run . $(printf -- '--jar %s ' /app/lib/*.jar) --main-class Conversation -- requests.jsonl",
+        run = "scala-cli run . $(printf -- '--jar %s ' /app/lib/*.jar) --main-class \$PROGRAM -- requests.jsonl",
     ),
     "typescript" to McpLanguage(
-        emitter = TypeScriptEmitter(),
+        emitter = { TypeScriptEmitter() },
         image = { VerifyImage.TYPESCRIPT_MCP.image },
-        run = "tsc && tsx Conversation.ts requests.jsonl",
+        run = "tsc && tsx \$PROGRAM.ts requests.jsonl",
     ),
     "python" to McpLanguage(
-        emitter = PythonEmitter(packageName, EmitShared(true)),
+        emitter = { PythonEmitter(it, EmitShared(true)) },
         image = { VerifyImage.PYTHON_MCP.image },
-        run = "python -m mypy --follow-imports=silent com/acme/petstore/McpTools.py com/acme/petstore/McpDefinition.py && python Conversation.py requests.jsonl",
+        run = "python -m mypy --follow-imports=silent \$(find com -name 'Mcp*.py') && python \$PROGRAM.py requests.jsonl",
     ),
     "rust" to McpLanguage(
-        emitter = RustEmitter(packageName, EmitShared(true)),
+        emitter = { RustEmitter(it, EmitShared(true)) },
         image = { VerifyImage.RUST_MCP.image },
-        run = "cp -r com/acme/petstore /app/src/generated && cp Conversation.rs /app/src/main.rs && cargo run --manifest-path /app/Cargo.toml -- requests.jsonl",
+        run = "cp -r com/acme/* /app/src/generated && cp \$PROGRAM.rs /app/src/main.rs && cargo run --manifest-path /app/Cargo.toml -- requests.jsonl",
     ),
 )
 
 private fun java(image: String) = McpLanguage(
-    emitter = JavaEmitter(packageName, EmitShared(true)),
+    emitter = { JavaEmitter(it, EmitShared(true)) },
     image = { image },
-    run = "javac -cp '/app/lib/*' -d /tmp/out $(find . -name '*.java') && java -cp '/tmp/out:/app/lib/*' Conversation requests.jsonl",
+    run = "javac -cp '/app/lib/*' -d /tmp/out $(find . -name '*.java') && java -cp '/tmp/out:/app/lib/*' \$PROGRAM requests.jsonl",
 )
 
 private fun kotlin(image: VerifyImage) = McpLanguage(
-    emitter = KotlinEmitter(packageName, EmitShared(true)),
+    emitter = { KotlinEmitter(it, EmitShared(true)) },
     image = { image.image },
-    run = "/opt/kotlinc/bin/kotlinc -nowarn -include-runtime -cp \"$(echo /app/lib/*.jar | tr ' ' ':')\" /app/gen -d /tmp/run.jar && java -cp '/tmp/run.jar:/app/lib/*' ConversationKt requests.jsonl",
+    run = "/opt/kotlinc/bin/kotlinc -nowarn -include-runtime -cp \"$(echo /app/lib/*.jar | tr ' ' ':')\" /app/gen -d /tmp/run.jar && java -cp '/tmp/run.jar:/app/lib/*' \${PROGRAM}Kt requests.jsonl",
 )
 
+/** How the generated code of a language is compiled and run. The shell command reads the name of the program from `PROGRAM`. */
 private class McpLanguage(
-    private val emitter: IrEmitter,
-    private val image: () -> String,
-    private val run: String,
-) {
+    val emitter: (PackageName) -> IrEmitter,
+    val image: () -> String,
+    val run: String,
+)
 
-    /** The result of every one of the [conversations], in their order. */
+private class McpRun(private val language: McpLanguage, private val program: McpProgram) {
+
+    private val emitter = language.emitter(program.packageName)
+
+    /** The result of every one of the conversations of the program, in their order. */
     val results: List<JsonNode> get() = outcome.getOrThrow()
 
     /** A failure is kept, so the other conversations do not compile the same code again. */
     private val outcome: Result<List<JsonNode>> by lazy { runCatching { converse() } }
 
     private fun converse(): List<JsonNode> =
-        GenericContainer(image()).withCommand("tail", "-f", "/dev/null").use { container ->
+        GenericContainer(language.image()).withCommand("tail", "-f", "/dev/null").use { container ->
             container.start()
             container.copyFileToContainer(MountableFile.forHostPath(File(System.getProperty("buildDir"), "mcp-server").path), "/app/lib")
             container.copyFileToContainer(MountableFile.forHostPath(writeWorkspace().path), "/app/gen")
-            val result = container.execInContainer("sh", "-c", "export LC_ALL=C.UTF-8 && cd /app/gen && $run")
+            val result = container.execInContainer("sh", "-c", "export LC_ALL=C.UTF-8 PROGRAM=${program.name} && cd /app/gen && ${language.run}")
             withClue({ result.stdout + result.stderr }) { result.exitCode shouldBe 0 }
             result.stdout.lines().filter { it.startsWith(RESULT) }.map { json.readTree(it.removePrefix(RESULT)) }
         }
 
-    private fun writeWorkspace(): File = File(System.getProperty("buildDir"), "generated-workspace/mcp-${System.getProperty("verify.language").orEmpty()}-${emitter.extension.value}").apply {
+    private fun writeWorkspace(): File = File(System.getProperty("buildDir"), "generated-workspace/mcp-${program.name}-${System.getProperty("verify.language").orEmpty()}-${emitter.extension.value}").apply {
         deleteRecursively()
         emit().forEach { (path, content) -> File(this, path).apply { parentFile.mkdirs() }.writeText(content) }
-        resolve("requests.jsonl").writeText(conversations.joinToString("\n") { json.writeValueAsString(it.request) })
-        listOf("Conversation.${emitter.extension.value}", "tsconfig.json").forEach { resolve(it).writeText(resource(it)) }
+        resolve("requests.jsonl").writeText(program.conversations.joinToString("\n") { json.writeValueAsString(it.request) })
+        listOf("${program.name}.${emitter.extension.value}", "tsconfig.json").forEach { resolve(it).writeText(resource(it)) }
     }
 
     private fun emit(): Map<String, String> = object : CompilationContext, NoLogger {
         override val spec = WirespecSpec
-        override val emitters = nonEmptySetOf(emitter.applyExtensions(nonEmptyListOf(McpExtension(packageName, emitter.extension))))
+        override val emitters = nonEmptySetOf(emitter.applyExtensions(nonEmptyListOf(McpExtension(program.packageName, emitter.extension))))
     }
-        .compile(nonEmptyListOf(ModuleContent(FileUri("petstore.ws"), resource("petstore.ws"))))
+        .compile(nonEmptyListOf(ModuleContent(FileUri(program.contract), resource(program.contract))))
         .fold({ error -> throw AssertionError("Compilation failed: $error") }, { it })
         .associate { it.file to it.result }
 
