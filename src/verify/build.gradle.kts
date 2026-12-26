@@ -19,12 +19,25 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     systemProperty("buildDir", layout.buildDirectory.get().asFile.absolutePath)
     enabled = verifyEnabled
+    if (verifyEnabled) dependsOn("copyMcpServer")
 }
 
 // `allTests` gives every language its own test task, and those run in parallel: only the tests of a
 // single language share a container and workspace, so only they have to run one after another.
 // VerifyUtil.kt fails when this list and its `languages` differ.
 val languages = listOf("java-17", "java-21", "kotlin-1", "kotlin-2", "python", "typescript", "rust", "scala")
+
+// The MCP Java SDK, which the generated MCP tools of Java, Kotlin and Scala use in their containers
+val mcpServer: Configuration by configurations.creating
+
+val copyMcpServer by tasks.registering(Sync::class) {
+    from(mcpServer)
+    into(layout.buildDirectory.dir("mcp-server"))
+}
+
+tasks.processTestResources {
+    from(project(":src:integration:mcp").file("src/jvmCodegen/resources/wirespec/petstore.ws")) { into("mcp") }
+}
 
 val languageTests = languages.map { language ->
     tasks.register<Test>("test-$language") {
@@ -57,6 +70,10 @@ dependencies {
     implementation(project(":src:compiler:emitters:scala"))
     implementation(libs.bundles.kotest)
     implementation(libs.testcontainers)
+    mcpServer(libs.mcp.java.core)
+    mcpServer(libs.mcp.java.jackson2)
+    testImplementation(project(":src:integration:mcp"))
+    testImplementation(libs.bundles.jackson2)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotest.runner.junit5)
 }

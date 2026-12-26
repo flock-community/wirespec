@@ -1,0 +1,252 @@
+---
+title: MCP
+slug: /integration/mcp
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+import { Languages } from "@site/src/components/Languages";
+
+<Languages languages={["Java", "Kotlin", "Scala", "TypeScript", "Python", "Rust"]} />
+
+Let an AI client, such as Claude, use your API: this integration generates a tool for every endpoint of the contract, for a
+server that speaks the [Model Context Protocol](https://modelcontextprotocol.io). It is an
+[IR extension](../plugins/plugins.md#ir-extensions) that is bundled with every Wirespec plugin as `Mcp`.
+
+:::note
+This integration is **experimental**: its generated code and annotations may still change between releases.
+:::
+
+## What it does
+
+The official MCP SDK of your language runs the server and speaks the protocol. Wirespec generates what the SDK cannot know:
+
+- **`McpDefinition`** holds the tools: their names, their descriptions and the JSON Schemas of their arguments. They are
+  written when the contract is compiled, so the server does not need the contract, or an OpenAPI document, when it runs.
+- **`McpTools`** hands those tools to the SDK. A call of a tool becomes a request to its endpoint, which goes through a
+  `Wirespec.Transportation`.
+- **`McpHandlers`** is such a transportation, for a server that runs in the application of the API itself. It calls the
+  handlers of the endpoints directly, without a request over the network.
+
+The arguments of a tool are the path parameters, queries and headers of its endpoint by their names in the contract, and
+`body` for the content of the request.
+
+The generated code depends on the SDK, so add it to your project:
+
+| Languages           | Dependency                                                                                                                     | Tested with |
+|---------------------|--------------------------------------------------------------------------------------------------------------------------------|-------------|
+| Java, Kotlin, Scala | [`io.modelcontextprotocol.sdk:mcp`](https://github.com/modelcontextprotocol/java-sdk)                                           | 2.2.1       |
+| TypeScript          | [`@modelcontextprotocol/server`](https://github.com/modelcontextprotocol/typescript-sdk)                                        | 2.6.0       |
+| Python              | [`mcp`](https://github.com/modelcontextprotocol/python-sdk)                                                                     | 2.4.1       |
+| Rust                | [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk), with the feature of a transport, and Rust 1.88 or later              | 3.17.0      |
+
+`mcp` of the Java SDK uses Jackson 3. For Jackson 2, take `mcp-core` and `mcp-json-jackson2` instead. In TypeScript, set
+`moduleResolution` to `bundler`, `node16` or `nodenext`: the SDK cannot be found with `node10`.
+
+## Usage
+
+```shell
+wirespec compile -i ./wirespec -o ./src/generated -l Kotlin --shared -e Mcp
+```
+
+`McpTools` takes two things: the transportation that reaches the API, and a function that takes the headers to send along from
+the MCP request. With the credentials of the caller in those headers, a tool can do what that user may do, and no more.
+
+<Tabs>
+  <TabItem value="java" label="Java">
+    ```java
+    HttpServletStatelessServerTransport transport = HttpServletStatelessServerTransport.builder()
+        .messageEndpoint("/mcp")
+        .contextExtractor(request -> McpTransportContext.create(Map.of("authorization", request.getHeader("Authorization"))))
+        .build();
+
+    new McpTools(transportation, context -> Map.of("Authorization", List.of((String) context.get("authorization"))))
+        .server(transport);
+    // transport is a servlet: map it to /mcp
+    ```
+  </TabItem>
+  <TabItem value="kotlin" label="Kotlin">
+    ```kotlin
+    val transport = HttpServletStatelessServerTransport.builder()
+        .messageEndpoint("/mcp")
+        .contextExtractor { request -> McpTransportContext.create(mapOf("authorization" to request.getHeader("Authorization"))) }
+        .build()
+
+    McpTools(transportation) { context -> mapOf("Authorization" to listOf(context.get("authorization") as String)) }
+        .server(transport)
+    // transport is a servlet: map it to /mcp
+    ```
+  </TabItem>
+  <TabItem value="scala" label="Scala">
+    ```scala
+    val transport = HttpServletStatelessServerTransport.builder()
+      .messageEndpoint("/mcp")
+      .contextExtractor(request => McpTransportContext.create(java.util.Map.of("authorization", request.getHeader("Authorization"))))
+      .build()
+
+    new McpTools(transportation, context => Map("Authorization" -> List(context.get("authorization").toString)))
+      .server(transport)
+    // transport is a servlet: map it to /mcp
+    ```
+  </TabItem>
+  <TabItem value="typescript" label="TypeScript">
+    ```typescript
+    import {createMcpHandler} from '@modelcontextprotocol/server'
+    import {mcpServer} from './generated/McpTools'
+
+    const handler = createMcpHandler(() =>
+      mcpServer(transportation, (context) => ({"Authorization": [context.http?.req?.headers.get("authorization") ?? ""]})))
+
+    // handler.fetch takes a Request and returns a Response
+    ```
+  </TabItem>
+  <TabItem value="python" label="Python">
+    ```python
+    tools = McpTools(transportation, lambda context: {"Authorization": [context.request.headers["authorization"]]})
+
+    app = tools.server().streamable_http_app(json_response=True, stateless_http=True)
+    # app is an ASGI application: run it with uvicorn, for example
+    ```
+  </TabItem>
+  <TabItem value="rust" label="Rust">
+    ```rust
+    let tools = McpTools {
+        transportation,
+        headers: |context| {
+            let authorization = context.extensions.get::<http::request::Parts>()
+                .and_then(|parts| parts.headers.get("authorization"))
+                .and_then(|value| value.to_str().ok());
+            HashMap::from([("Authorization".to_string(), authorization.into_iter().map(String::from).collect())])
+        },
+    };
+
+    let service = StreamableHttpService::new(move || Ok(tools.clone()), NeverSessionManager::default().into(), config);
+    // service is a tower service: nest it in an axum router, for example
+    ```
+  </TabItem>
+</Tabs>
+
+To add the tools to a server of your own, next to other tools, use `tools()` in Java, Kotlin and Scala,
+`registerMcpTools(server, transportation, headers)` in TypeScript, and `tools()` with `call(...)` in Python and Rust.
+
+:::warning
+The generated tools do not check who the caller is. Let only requests with valid credentials reach the server, as the
+[authorization chapter](https://modelcontextprotocol.io/specification/latest/basic/authorization) of the protocol
+describes, and give those credentials to the API.
+:::
+
+### In the application itself
+
+When the application that has the API also runs the MCP server, a tool does not need HTTP: `McpHandlers` calls the
+implementation of the generated `Handler` of its endpoint, such as a Spring controller. It is a transportation, so it takes the
+place of an HTTP client. The serialization reads the arguments, and writes the answer.
+
+<Tabs>
+  <TabItem value="java" label="Java">
+    ```java
+    // In Spring, inject a List<Wirespec.Handler>: every controller that implements a Handler is in it
+    new McpTools(new McpHandlers(handlers, serialization), context -> Map.of()).server(transport);
+    ```
+  </TabItem>
+  <TabItem value="kotlin" label="Kotlin">
+    ```kotlin
+    // In Spring, inject a List<Wirespec.Handler>: every controller that implements a Handler is in it
+    McpTools(McpHandlers(handlers, serialization)) { emptyMap() }.server(transport)
+    ```
+  </TabItem>
+  <TabItem value="scala" label="Scala">
+    ```scala
+    // The last argument runs the effect of your handlers, here a Future
+    val controllers = new McpHandlers[Future](handlers, serialization, [A] => (answer: Future[A]) => Await.result(answer, 30.seconds))
+    new McpTools(controllers, _ => Map.empty).server(transport)
+    ```
+  </TabItem>
+  <TabItem value="typescript" label="TypeScript">
+    ```typescript
+    const handlers: McpHandlers = {getPets: async (request) => GetPets.response200({body: []}), /* ... */}
+    const handler = createMcpHandler(() => mcpServer(mcpHandlers(handlers, serialization), () => ({})))
+    ```
+  </TabItem>
+  <TabItem value="python" label="Python">
+    ```python
+    tools = McpTools(McpHandlers([PetController(), PhotoController()], serialization), lambda context: {})
+    ```
+  </TabItem>
+  <TabItem value="rust" label="Rust">
+    ```rust
+    // One type implements the handlers of all endpoints
+    let tools = McpTools { transportation: McpHandlers { handlers, serialization }, headers: |_| HashMap::new() };
+    ```
+  </TabItem>
+</Tabs>
+
+- Every tool needs one handler. The compilers of TypeScript and Rust check that; in the other languages the application does
+  not start without it, and tells which one is missing. Leave out an endpoint without a handler with `@McpIgnore`.
+- A handler that throws has no status. Wrap `McpHandlers` in a transportation of your own to turn an exception into an answer,
+  such as a 403 for an access check, and to log the rest.
+- In Java and Kotlin, a handler starts on the thread of the MCP request. So what your framework keeps per thread, such as the
+  login in Spring Security, is there: annotations such as `@PreAuthorize` do their work. In Scala the call runs on another
+  thread.
+- The bytes of a response are a file. Its type is the `Content-Type` header of the response in the contract, if it has one.
+- Do not use `@OpenAPIContentType("multipart/form-data")` here, unless your serialization reads forms. Without it, `Bytes` in
+  a body are a base64 string in the JSON.
+
+## Annotations
+
+Everything has a default, so a contract without annotations works as well. A tool is as useful as its description, though:
+
+```wirespec
+@spec:McpServer("petstore", version: "2.1.0", instructions: "
+  Pets and their photos.
+
+  - A pet is identified by its id.
+")
+
+@Description("The pets in the store, by name.")
+@McpTool("list_pets", title: "List pets")
+endpoint GetPets GET /api/pets ? {
+  @Description("Only the pets with one of these tags") tags: String[]?
+} -> {
+  200 -> Pet[]
+}
+
+@McpIgnore
+endpoint GetSecret GET /api/pets/{id: String}/secret -> {
+  200 -> String
+}
+```
+
+| Annotation                                   | On                      | What it does                                                                                             |
+|----------------------------------------------|-------------------------|----------------------------------------------------------------------------------------------------------|
+| `@spec:McpServer`                            | the specification       | Names the server and gives its `version` and `instructions`. The default name is the package             |
+| `@Description`                               | endpoint, type or field | Describes a tool or an argument. Without it, the comment of the endpoint or type is the description      |
+| `@McpTool`                                   | endpoint                | Gives the tool a name and a `title`, and overrules the hints `readOnly`, `destructive` and `idempotent` |
+| `@McpIgnore`, `@file:McpIgnore`              | endpoint, file          | Leaves out the endpoint, or all endpoints of the file                                                    |
+| `@OpenAPIContentType("multipart/form-data")` | endpoint                | Sends the body as a form, in which `Bytes` are files                                                     |
+
+A client uses the hints to decide when to ask its user first. They come from the method of the endpoint: a `GET` is
+`readOnly`, and a `PUT`, `PATCH` or `DELETE` is `destructive`.
+
+:::tip
+Leave out what an AI client has no business with, such as an endpoint that logs a user in or shows a password: an answer
+ends up in the conversation.
+:::
+
+## Requests and answers
+
+- An argument that is missing or unknown is refused without a call to the endpoint, and so is a path parameter that is
+  blank, `.` or `..`, because it would lead to another endpoint. The client gets the reason and can correct the call.
+- `Authorization` and `Cookie` are never arguments. A header of the caller replaces an argument with the same name.
+- A body is sent as JSON, and a `String` as plain text. In a form, a file is an object with a `name` and `contentBase64`.
+- Text and JSON come back as text, a PNG, JPEG, GIF or WebP as an image, and anything else as an embedded file. The headers
+  of a response that are in the contract follow as text, such as `x-total: 7`.
+- A status outside the 2xx range is an error, with the status and the text of the answer: `HTTP 403 No access`.
+- When the transportation fails, the client only reads that the call failed. The reason can hold details of your system, so
+  log it in your transportation.
+
+## Limitations
+
+- A type that holds itself, such as a `Pet` with `young: Pet[]`, is written out once. Inside it, any JSON is allowed.
+- A path parameter cannot have a `@Description`: describe it in the description of the endpoint.
+- Bodies are sent as JSON, text or a form. For an endpoint with another content type the compiler reports an error, so
+  leave that one out with `@McpIgnore`.

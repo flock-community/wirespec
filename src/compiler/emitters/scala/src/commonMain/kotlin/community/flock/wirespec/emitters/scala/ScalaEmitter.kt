@@ -92,7 +92,10 @@ public open class ScalaEmitter(
                 val sanitized = if (name.parts.size > 1) name.camelCase() else name.value().sanitizeSymbol()
                 Name(listOf(sanitized))
             },
-            parameterNameCase = { name -> Name(listOf(name.camelCase().sanitizeSymbol())) },
+            parameterNameCase = { name ->
+                val sanitized = if (name.parts.size > 1) name.camelCase() else name.value().sanitizeSymbol()
+                Name(listOf(sanitized))
+            },
             sanitizeSymbol = { it.sanitizeSymbol() },
             extraStatementTransforms = { stmt, tr ->
                 when {

@@ -9,34 +9,34 @@ def _raise(msg: str) -> Any:
     raise Exception(msg)
 # package shared
 class Wirespec:
-    class Model(ABC):
+    class Model:
         pass
     class Shape(Model, ABC):
         @abstractmethod
         def validate(self) -> list[str]:
             ...
-    class Enum(Model, ABC):
+    class Enum(Model):
         label: str
     class Refined(Model, ABC, Generic[T]):
         value: T
         @abstractmethod
         def validate(self) -> bool:
             ...
-    class Endpoint(ABC):
+    class Endpoint:
         pass
-    class Channel(ABC):
+    class Channel:
         pass
-    class Rpc(ABC):
+    class Rpc:
         pass
-    class Path(ABC):
+    class Path:
         pass
-    class Queries(ABC):
+    class Queries:
         pass
-    class Headers(ABC):
+    class Headers:
         pass
-    class Handler(ABC):
+    class Handler:
         pass
-    class Call(ABC):
+    class Call:
         pass
     class Method(enum.Enum):
         GET = "GET"
@@ -53,13 +53,13 @@ class Wirespec:
         queries: Wirespec.Queries
         headers: Headers
         body: T
-        class Headers(ABC):
+        class Headers:
             pass
     class Response(ABC, Generic[T]):
         status: int
         headers: Headers
         body: T
-        class Headers(ABC):
+        class Headers:
             pass
     class BodySerializer(ABC):
         @abstractmethod
@@ -69,7 +69,7 @@ class Wirespec:
         @abstractmethod
         def deserializeBody(self, raw: bytes, type: type[T]) -> T:
             ...
-    class BodySerialization(BodySerializer, BodyDeserializer, ABC):
+    class BodySerialization(BodySerializer, BodyDeserializer):
         pass
     class PathSerializer(ABC):
         @abstractmethod
@@ -79,7 +79,7 @@ class Wirespec:
         @abstractmethod
         def deserializePath(self, raw: str, type: type[T]) -> T:
             ...
-    class PathSerialization(PathSerializer, PathDeserializer, ABC):
+    class PathSerialization(PathSerializer, PathDeserializer):
         pass
     class ParamSerializer(ABC):
         @abstractmethod
@@ -89,13 +89,13 @@ class Wirespec:
         @abstractmethod
         def deserializeParam(self, values: list[str], type: type[T]) -> T:
             ...
-    class ParamSerialization(ParamSerializer, ParamDeserializer, ABC):
+    class ParamSerialization(ParamSerializer, ParamDeserializer):
         pass
-    class Serializer(BodySerializer, PathSerializer, ParamSerializer, ABC):
+    class Serializer(BodySerializer, PathSerializer, ParamSerializer):
         pass
-    class Deserializer(BodyDeserializer, PathDeserializer, ParamDeserializer, ABC):
+    class Deserializer(BodyDeserializer, PathDeserializer, ParamDeserializer):
         pass
-    class Serialization(Serializer, Deserializer, ABC):
+    class Serialization(Serializer, Deserializer):
         pass
     @dataclass
     class RawRequest:
@@ -113,7 +113,7 @@ class Wirespec:
         @abstractmethod
         async def transport(self, request: Wirespec.RawRequest) -> Wirespec.RawResponse:
             ...
-    class GeneratorField(ABC, Generic[T]):
+    class GeneratorField(Generic[T]):
         pass
     @dataclass
     class GeneratorFieldString(GeneratorField[str]):

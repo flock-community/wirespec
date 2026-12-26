@@ -89,6 +89,7 @@ public enum class Extensions(internal val extension: Extension) {
     JVM_BUILDER(Extension.JvmBuilder),
     KOTEST_DSL(Extension.KotestDsl),
     KOTLINX_SERIALIZATION(Extension.KotlinxSerialization),
+    MCP(Extension.Mcp),
     SPRING_MAPPING_ANNOTATIONS(Extension.SpringMappingAnnotations),
     SPRING_NATIVE_HINTS(Extension.SpringNativeHints),
     ;

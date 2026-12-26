@@ -99,8 +99,12 @@ class MainTest {
             "public val GetTodos.generate: GetTodosGenerate",
         ).forEach { assertTrue(it in kotlin, "Missing in the emitted Kotlin: $it") }
 
-        assertEquals(emptyList(), Extensions.entries.filter { it.supports(Emitters.TYPESCRIPT) })
-        val typeScript = emit(res.produce(), Emitters.TYPESCRIPT, "", false, Extensions.entries.toTypedArray())
-        assertEquals(emit(res.produce(), Emitters.TYPESCRIPT, "", false).map { it.result }, typeScript.map { it.result })
+        val (forTypeScript, notForTypeScript) = Extensions.entries.partition { it.supports(Emitters.TYPESCRIPT) }
+        assertEquals(listOf(Extensions.MCP), forTypeScript)
+        val typeScript = emit(res.produce(), Emitters.TYPESCRIPT, "", false)
+        val untouched = emit(res.produce(), Emitters.TYPESCRIPT, "", false, notForTypeScript.toTypedArray())
+        assertEquals(typeScript.map { it.result }, untouched.map { it.result })
+        val withMcp = emit(res.produce(), Emitters.TYPESCRIPT, "", false, forTypeScript.toTypedArray()).joinToString("\n") { it.result }
+        listOf("McpDefinition", "registerMcpTools").forEach { assertTrue(it in withMcp, "Missing in the emitted TypeScript: $it") }
     }
 }

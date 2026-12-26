@@ -158,7 +158,8 @@ public object PythonGenerator :
 
     private fun Interface.emit(indent: Int, parents: List<Element> = emptyList(), qualifier: ((String) -> String)? = null): String {
         val p = extends.map { it.emit() }.toMutableList()
-        p.add("ABC")
+        // An enum cannot extend an ABC, because both have a metaclass, and without functions an interface has nothing abstract
+        if (elements.isNotEmpty()) p.add("ABC")
         if (typeParameters.isNotEmpty()) {
             p.add("Generic[${typeParameters.joinToString(", ") { it.type.emit() }}]")
         }
@@ -358,7 +359,7 @@ public object PythonGenerator :
             }
         }
         is ArrayIndexCall -> if (caseSensitive) {
-            "${receiver.emit()}[${index.emit()}]\n".indentCode(indent)
+            "${emitLookup()}\n".indentCode(indent)
         } else {
             "next((v for k, v in ${receiver.emit()}.items() if k.lower() == ${index.emit()}.lower()), None)\n".indentCode(indent)
         }
@@ -422,7 +423,7 @@ public object PythonGenerator :
             }
         }
         is ArrayIndexCall -> if (caseSensitive) {
-            "${receiver.emit()}[${index.emit()}]"
+            emitLookup()
         } else {
             "next((v for k, v in ${receiver.emit()}.items() if k.lower() == ${index.emit()}.lower()), None)"
         }
@@ -494,6 +495,12 @@ public object PythonGenerator :
             val params = parameters.joinToString(", ") { it.name.camelCase() }
             if (params.isEmpty()) "lambda: ${body.emit()}" else "lambda $params: ${body.emit()}"
         }
+    }
+
+    /** A key that a map does not have is None, like in the other languages. */
+    private fun ArrayIndexCall.emitLookup(): String = when ((index as? Literal)?.type) {
+        Type.String -> "${receiver.emit()}.get(${index.emit()})"
+        else -> "${receiver.emit()}[${index.emit()}]"
     }
 
     private fun LiteralList.emit(): String {

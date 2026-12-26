@@ -209,17 +209,18 @@ The [playground](https://playground.wirespec.io) offers them too, next to the ou
 The name of a bundled extension is its class name without `Extension`: `Jackson` selects `JacksonExtension`. In Maven
 that name replaces the fully qualified class name; in Gradle you reference the class, which ships with the plugin.
 
-| Name                       | Languages           | Effect                                                                                                                                 |
-|----------------------------|---------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| `Avro`                     | Java, Kotlin        | Adds an Avro schema and converter next to every model — see [Avro](../integration/integration-avro.mdx)                                |
-| `GraphQLClient`            | Java, Kotlin, Scala | Adds a typed GraphQL client for every `@GraphQLQuery` and `@GraphQLMutation` rpc — see [GraphQL client](../integration/integration-graphql.mdx) |
-| `Jackson`                  | Java, Kotlin        | Adds Jackson annotations to every model — see [Jackson](../integration/integration-jackson.mdx)                                       |
-| `JvmBuilder`               | Java, Kotlin, Scala | Adds an immutable `Builder` with `builder()` and `toBuilder()` to every model — see [Builders](../integration/integration-builders.mdx) |
-| `KotestDsl`                | Kotlin              | Adds a Kotest scenario DSL for every model, endpoint, channel and rpc — see [Kotest](../integration/integration-kotest.mdx)            |
-| `KotlinxSerialization`     | Kotlin              | Adds `@Serializable`/`@SerialName` to every model — see [kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx) |
-| `RustSerde`                | Rust                | Makes every model a serde type, written under its Wirespec names — see [Serde](../integration/integration-rust-serde.mdx)             |
-| `SpringMappingAnnotations` | Java, Kotlin        | Adds Spring MVC mapping annotations to every endpoint handler — see [Spring](../integration/integration-spring.mdx)                   |
-| `SpringNativeHints`        | Java, Kotlin        | Adds a `WirespecNativeHints` class that registers the models and endpoints for GraalVM native images                                  |
+| Name                       | Languages                                     | Effect                                                                                                                                          |
+|----------------------------|-----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Avro`                     | Java, Kotlin                                  | Adds an Avro schema and converter next to every model — see [Avro](../integration/integration-avro.mdx)                                         |
+| `GraphQLClient`            | Java, Kotlin, Scala                           | Adds a typed GraphQL client for every `@GraphQLQuery` and `@GraphQLMutation` rpc — see [GraphQL client](../integration/integration-graphql.mdx) |
+| `Jackson`                  | Java, Kotlin                                  | Adds Jackson annotations to every model — see [Jackson](../integration/integration-jackson.mdx)                                                 |
+| `JvmBuilder`               | Java, Kotlin, Scala                           | Adds an immutable `Builder` with `builder()` and `toBuilder()` to every model — see [Builders](../integration/integration-builders.mdx)         |
+| `KotestDsl`                | Kotlin                                        | Adds a Kotest scenario DSL for every model, endpoint, channel and rpc — see [Kotest](../integration/integration-kotest.mdx)                     |
+| `KotlinxSerialization`     | Kotlin                                        | Adds `@Serializable`/`@SerialName` to every model — see [kotlinx.serialization](../integration/integration-kotlinx-serialization.mdx)           |
+| `Mcp`                      | Java, Kotlin, Scala, TypeScript, Python, Rust | Adds the endpoints as the tools of an MCP server — see [MCP](../integration/integration-mcp.mdx)                                                |
+| `RustSerde`                | Rust                                          | Makes every model a serde type, written under its Wirespec names — see [Serde](../integration/integration-rust-serde.mdx)                       |
+| `SpringMappingAnnotations` | Java, Kotlin                                  | Adds Spring MVC mapping annotations to every endpoint handler — see [Spring](../integration/integration-spring.mdx)                             |
+| `SpringNativeHints`        | Java, Kotlin                                  | Adds a `WirespecNativeHints` class that registers the models and endpoints for GraalVM native images                                            |
 
 The names are case-insensitive in the CLI. An extension applies to the languages it supports and leaves the others
 untouched, so one run can emit Kotlin with `KotlinxSerialization` next to TypeScript without it.

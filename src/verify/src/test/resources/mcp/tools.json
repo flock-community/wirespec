@@ -1,0 +1,267 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List pets"
+    },
+    "description": "The pets in the store, by name. Calls GET /api/pets. Returns Pet[].",
+    "inputSchema": {
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only the pets with one of these tags"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "X-Request-Id": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "list_pets",
+    "title": "List pets"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Get pet by id"
+    },
+    "description": "Get pet by id. Calls GET /api/pets/{id}. Returns Pet.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9/.-]{1,36}$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "GetPetById",
+    "title": "Get pet by id"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create pet"
+    },
+    "description": "Create pet. Calls POST /api/pets. Returns Pet.",
+    "inputSchema": {
+      "properties": {
+        "body": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9/.-]{1,36}$"
+            },
+            "name": {
+              "type": "string",
+              "description": "What the pet answers to"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "CAT",
+                "DOG"
+              ]
+            },
+            "weight": {
+              "type": "number"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "born": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "born"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              ]
+            },
+            "young": {
+              "type": "array",
+              "items": {}
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "description": "A pet, and its young"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "CreatePet",
+    "title": "Create pet"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Put notes"
+    },
+    "description": "Changes the notes of a pet. Calls PUT /api/pets/{id}/notes.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9/.-]{1,36}$"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "PutNotes",
+    "title": "Put notes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Add photos"
+    },
+    "description": "Add photos. Calls POST /api/pets/{id}/photos.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9/.-]{1,36}$"
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "caption": {
+              "type": "string"
+            },
+            "photos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The file name with its extension"
+                  },
+                  "contentBase64": {
+                    "type": "string",
+                    "description": "The content of the file, base64 encoded"
+                  }
+                },
+                "required": [
+                  "name",
+                  "contentBase64"
+                ]
+              }
+            }
+          },
+          "required": [
+            "photos"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "AddPhotos",
+    "title": "Add photos"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Get photo"
+    },
+    "description": "Get photo. Calls GET /api/pets/{id}/photos/{name}. Returns Bytes.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9/.-]{1,36}$"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "GetPhoto",
+    "title": "Get photo"
+  }
+]

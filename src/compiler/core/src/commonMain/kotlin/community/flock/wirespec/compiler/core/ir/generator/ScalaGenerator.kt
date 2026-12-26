@@ -352,7 +352,10 @@ public object ScalaGenerator :
         }
     }
 
-    private fun Parameter.emit(indent: Int): String = "${name.camelCase().sanitize()}: ${type.emitTypeAnnotation()}".indentCode(indent)
+    /** A name of one part keeps its case, as in the field it is assigned to: a request has a field `Authorization`. */
+    private fun Name.variableName(): String = if (parts.size > 1) camelCase() else value()
+
+    private fun Parameter.emit(indent: Int): String = "${name.variableName().sanitize()}: ${type.emitTypeAnnotation()}".indentCode(indent)
 
     private fun TypeParameter.emit(): String {
         val typeStr = type.emitGenerics()
@@ -457,7 +460,7 @@ public object ScalaGenerator :
         val casesStr = cases.joinToString("") { case ->
             val bodyStr = case.body.joinToString("") { it.emit(1) }
             val pattern = if (isPatternSwitch) {
-                val varName = variable?.camelCase() ?: "_"
+                val varName = variable?.variableName() ?: "_"
                 "case $varName: ${case.type?.emitTypeAnnotation() ?: "Any"}"
             } else {
                 "case ${case.value.emit()}"
@@ -481,7 +484,7 @@ public object ScalaGenerator :
         is LiteralMap -> "${emit()}\n".indentCode(indent)
         is Assignment -> {
             val expr = (value as? ConstructorStatement)?.emitConstructorExpression() ?: value.emit()
-            val lhs = if (isProperty) name.value().sanitize() else "val ${name.camelCase().sanitize()}"
+            val lhs = if (isProperty) name.value().sanitize() else "val ${name.variableName().sanitize()}"
             "$lhs = $expr\n".indentCode(indent)
         }
 
@@ -492,7 +495,7 @@ public object ScalaGenerator :
         is RawExpression -> "$code\n".indentCode(indent)
         is NullLiteral -> "null\n".indentCode(indent)
         is NullableEmpty -> "None\n".indentCode(indent)
-        is VariableReference -> "${name.camelCase().sanitize()}\n".indentCode(indent)
+        is VariableReference -> "${name.variableName().sanitize()}\n".indentCode(indent)
         is FieldCall -> "${emit()}\n".indentCode(indent)
         is FunctionCall -> "${emit()}\n".indentCode(indent)
         is ArrayIndexCall -> "${emitArrayIndex()}\n".indentCode(indent)
@@ -536,7 +539,7 @@ public object ScalaGenerator :
         is RawExpression -> code
         is NullLiteral -> "null"
         is NullableEmpty -> "None"
-        is VariableReference -> name.camelCase().sanitize()
+        is VariableReference -> name.variableName().sanitize()
         is FieldCall -> {
             val receiverStr = receiver?.emit()?.plus(".").orEmpty()
             "$receiverStr${field.value().sanitize()}"
@@ -557,7 +560,7 @@ public object ScalaGenerator :
         is TypeDescriptor -> emitTypeDescriptor()
         is Cast -> "${expression.emit()}.asInstanceOf[${targetType.emitGenerics()}]"
         is NullCheck -> "(${expression.emit()}.map(it => ${body.emit()})${alternative?.emit()?.let { ".getOrElse($it)" } ?: ""})"
-        is NullableMap -> "(${expression.emit()}.map(${variable.camelCase()} => ${body.emit()}).getOrElse(${alternative.emit()}))"
+        is NullableMap -> "(${expression.emit()}.map(${variable.variableName()} => ${body.emit()}).getOrElse(${alternative.emit()}))"
         is NullableOf -> "Some(${expression.emit()})"
         is NullableGet -> "${expression.emit()}.get"
         is Constraint.RegexMatch -> "\"\"\"${pattern}\"\"\".r.findFirstIn(${value.emit()}).isDefined"
@@ -577,9 +580,9 @@ public object ScalaGenerator :
         is ReturnStatement -> throw IllegalArgumentException("ReturnStatement cannot be an expression in Scala")
         is NotExpression -> "!${expression.emit()}"
         is IfExpression -> "if (${condition.emit()}) ${thenExpr.emit()} else ${elseExpr.emit()}"
-        is MapExpression -> "${receiver.emit()}.map(${variable.camelCase()} => ${body.emit()}).toList"
-        is FlatMapIndexed -> "${receiver.emit()}.zipWithIndex.flatMap { case (${elementVar.camelCase()}, ${indexVar.camelCase()}) => ${body.emit()} }"
-        is FlatMapEntries -> "${receiver.emit()}.toList.flatMap { case (${keyVar.camelCase()}, ${valueVar.camelCase()}) => ${body.emit()} }"
+        is MapExpression -> "${receiver.emit()}.map(${variable.variableName()} => ${body.emit()}).toList"
+        is FlatMapIndexed -> "${receiver.emit()}.zipWithIndex.flatMap { case (${elementVar.variableName()}, ${indexVar.variableName()}) => ${body.emit()} }"
+        is FlatMapEntries -> "${receiver.emit()}.toList.flatMap { case (${keyVar.variableName()}, ${valueVar.variableName()}) => ${body.emit()} }"
         is ListConcat -> when {
             lists.isEmpty() -> "List.empty[String]"
             lists.size == 1 -> lists.single().emit()
@@ -595,7 +598,7 @@ public object ScalaGenerator :
             }
         }}\""
         is Lambda -> {
-            val params = parameters.joinToString(", ") { it.name.camelCase().sanitize() }
+            val params = parameters.joinToString(", ") { it.name.variableName().sanitize() }
             "($params) => ${body.emit()}"
         }
     }
