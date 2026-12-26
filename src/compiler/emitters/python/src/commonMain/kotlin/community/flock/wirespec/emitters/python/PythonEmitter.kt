@@ -31,6 +31,7 @@ import community.flock.wirespec.compiler.core.ir.Element
 import community.flock.wirespec.compiler.core.ir.File
 import community.flock.wirespec.compiler.core.ir.Name
 import community.flock.wirespec.compiler.core.ir.RawExpression
+import community.flock.wirespec.compiler.core.ir.Type as LanguageType
 import community.flock.wirespec.compiler.core.ir.VariableReference
 import community.flock.wirespec.compiler.core.ir.collectCustomTypeNames
 import community.flock.wirespec.compiler.core.ir.import
@@ -84,6 +85,31 @@ public open class PythonEmitter(
             },
         )
     }
+
+    /**
+     * In an endpoint, a request and a response have an `__init__`, which takes parameters. Every other class is a dataclass,
+     * whose arguments are its fields: those keep a capital, as in `Authorization`.
+     */
+    private val endpointSanitizationConfig: SanitizationConfig by lazy {
+        sanitizationConfig.copy(
+            extraStatementTransforms = { stmt, tr ->
+                when {
+                    stmt is ConstructorStatement && stmt.type.isRequestOrResponse() -> ConstructorStatement(
+                        type = tr.transformType(stmt.type),
+                        namedArguments = stmt.namedArguments
+                            .map { (k, v) -> sanitizationConfig.sanitizeParameterName(k) to tr.transformExpression(v) }
+                            .toMap(),
+                    )
+
+                    else -> sanitizationConfig.extraStatementTransforms?.invoke(stmt, tr) ?: stmt.transformChildren(tr)
+                }
+            },
+        )
+    }
+
+    private fun LanguageType.isRequestOrResponse() = this is LanguageType.Custom && requestOrResponse.matches(name.value().substringAfterLast('.'))
+
+    private val requestOrResponse = Regex("Request|Response\\d+")
 
     private val sharedSource = """
         |from __future__ import annotations
@@ -227,7 +253,7 @@ public open class PythonEmitter(
             .splitEndpointStructsToModuleLevel()
             .let { it.copy(elements = endpointImports + it.elements) }
             .snakeCaseHandlerAndCallMethods()
-            .sanitizeNames(sanitizationConfig)
+            .sanitizeNames(endpointSanitizationConfig)
     }
 
     override fun emit(channel: Channel): File =
@@ -249,7 +275,7 @@ public open class PythonEmitter(
         val endpointName = endpoint.identifier.value
 
         val file = super.emitEndpointClient(endpoint)
-            .sanitizeNames(sanitizationConfig)
+            .sanitizeNames(endpointSanitizationConfig)
             .addSelfReceiverToClientFields()
             .snakeCaseClientFunctions()
             .flattenEndpointTypeRefs(endpointName)
@@ -274,7 +300,7 @@ public open class PythonEmitter(
         val endpointNames = endpoints.map { it.identifier.value }
 
         val file = super.emitClient(endpoints, logger)
-            .sanitizeNames(sanitizationConfig)
+            .sanitizeNames(endpointSanitizationConfig)
             .addSelfReceiverToClientFields()
             .snakeCaseClientFunctions()
             .let { f -> endpointNames.fold(f) { acc, name -> acc.flattenEndpointTypeRefs(name) } }
