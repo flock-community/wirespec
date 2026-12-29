@@ -1,3 +1,8 @@
 #!/usr/bin/env bash
 
-docker build -t wirespec .
+archSpecific=""
+if [[ $(uname -m) = arm64 ]]; then
+  archSpecific="--platform=linux/amd64"
+fi
+
+docker buildx build $archSpecific -t wirespec .
