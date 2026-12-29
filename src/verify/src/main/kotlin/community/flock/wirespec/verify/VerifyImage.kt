@@ -9,7 +9,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-kotlin-1-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:17-jdk")
+                        .from("eclipse-temurin:21-jdk")
                         .run("apt-get update -qq && apt-get install -y -qq wget unzip > /dev/null 2>&1")
                         .run(
                             "wget -q https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-compiler-$version.zip -O /tmp/kotlin.zip && " +
@@ -27,7 +27,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-kotlin-2-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:17-jdk")
+                        .from("eclipse-temurin:21-jdk")
                         .run("apt-get update -qq && apt-get install -y -qq wget unzip > /dev/null 2>&1")
                         .run(
                             "wget -q https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-compiler-$version.zip -O /tmp/kotlin.zip && " +
@@ -68,7 +68,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-scala-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:17-jdk")
+                        .from("eclipse-temurin:21-jdk")
                         .run("apt-get update -qq && apt-get install -y -qq curl > /dev/null 2>&1")
                         .run(
                             "curl -sSLf https://scala-cli.virtuslab.org/get | sh && " +
