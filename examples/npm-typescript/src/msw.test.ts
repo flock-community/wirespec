@@ -81,9 +81,9 @@ test("serializationResolver reads and writes each message in its content type", 
   // JSON written backwards: a content type that is not JSON.
   const reversed: Serialization = {
     ...wirespecSerialization,
-    serializeBody: (t) =>
-      new TextEncoder().encode(reverse(JSON.stringify(t))),
-    deserializeBody: (raw) => JSON.parse(reverse(new TextDecoder().decode(raw))),
+    serializeBody: (t) => new TextEncoder().encode(reverse(JSON.stringify(t))),
+    deserializeBody: (raw) =>
+      JSON.parse(reverse(new TextDecoder().decode(raw))),
   };
   const scoped = setupServer(
     wirespec(
@@ -92,7 +92,10 @@ test("serializationResolver reads and writes each message in its content type", 
       {
         baseUrl: "https://reversed.example.com",
         serializationResolver: contentTypeSerializationResolver(
-          { contentType: "application/json", serialization: wirespecSerialization },
+          {
+            contentType: "application/json",
+            serialization: wirespecSerialization,
+          },
           { contentType: "application/vnd.reversed", serialization: reversed },
         ),
       },
