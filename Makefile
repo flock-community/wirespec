@@ -7,7 +7,7 @@ NATIVE_HOST_Linux_x86_64 := linuxX64
 NATIVE_HOST := $(NATIVE_HOST_$(shell uname -s)_$(shell uname -m))
 
 # The first command will be invoked with `make` only and should be `all`
-# Formatting comes first so the build's spotlessCheck passes; examples format as part of their build.
+# Formatting comes first so the build's spotlessCheck passes; `make format` also formats the examples.
 all: format-wirespec build image test example verify
 
 build: build-wirespec build-site
@@ -27,8 +27,12 @@ clean:
 compile:
 	./gradlew assemble
 
+# Needs only Docker. The apps have to start; the tests of maven-spring-avro start containers, so they run after its build.
 example:
-	./gradlew publishToMavenLocal src:plugin:npm:jsNodeProductionLibraryDistribution buildExamples
+	docker compose -f examples/compose.yaml --profile tests build
+	docker compose -f examples/compose.yaml run --rm maven-spring-avro
+	docker compose -f examples/compose.yaml up --wait
+	docker compose -f examples/compose.yaml down
 
 format:
 	./gradlew spotlessApply formatExamples

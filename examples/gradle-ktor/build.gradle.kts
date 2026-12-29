@@ -4,6 +4,7 @@ import community.flock.wirespec.plugin.Format
 import community.flock.wirespec.plugin.Language
 import community.flock.wirespec.plugin.gradle.CompileWirespecTask
 import community.flock.wirespec.plugin.gradle.ConvertWirespecTask
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -18,11 +19,12 @@ group = "community.flock.wirespec.example.gradle"
 version = libs.versions.wirespec.get()
 
 application {
-    mainClass.set("community.flock.wirespec.examples.app.ApplicationKt")
+    mainClass.set("community.flock.wirespec.example.maven.custom.app.ApplicationKt")
 }
 
-kotlin {
-    jvmToolchain(libs.versions.java.get().toInt())
+// The lowest Java version the app runs on. It builds with any newer JDK.
+java {
+    targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())
 }
 
 repositories {
@@ -44,6 +46,7 @@ tasks.withType<KotlinCompile> {
     dependsOn("wirespec-typescript")
     dependsOn("wirespec-openapi")
     compilerOptions {
+        jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
         freeCompilerArgs.add("-Xjsr305=strict")
     }
 }
