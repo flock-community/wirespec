@@ -59,6 +59,7 @@ import community.flock.wirespec.compiler.core.ir.File as LanguageFile
 import community.flock.wirespec.compiler.core.ir.Function as LanguageFunction
 import community.flock.wirespec.compiler.core.ir.Interface as LanguageInterface
 import community.flock.wirespec.compiler.core.ir.Package as LanguagePackage
+import community.flock.wirespec.compiler.core.ir.Type as LanguageType
 import community.flock.wirespec.compiler.core.ir.Union as LanguageUnion
 
 public open class KotlinEmitter(
@@ -200,8 +201,10 @@ public open class KotlinEmitter(
             else -> return null
         }
         // A Type generator calls the model constructor, whose parameters keep the wire name.
-        val sanitized = generatorFile.sanitizeNames(if (definition is Type) modelSanitizationConfig else sanitizationConfig)
-        val generatorOwnName = "${definition.identifier.value}Generator"
+        val sanitized = generatorFile.transform {
+            matching<LanguageType.Custom> { it.withModelName(module) }
+        }.sanitizeNames(if (definition is Type) modelSanitizationConfig else sanitizationConfig)
+        val generatorOwnName = "${Name.of(definition.identifier.value).pascalCase().sanitizeSymbol()}Generator"
         val modelImports = sanitized.collectCustomTypeNames()
             .asSequence()
             .filterNot { it.startsWith("Wirespec.") || it == "Wirespec" }
@@ -215,6 +218,15 @@ public open class KotlinEmitter(
             .placeInPackage(packageName = packageName, subPackage = "generator")
             .withExplicitVisibility()
     }
+
+    /**
+     * A model file is named after its sanitized identifier (`Product.Series` becomes `ProductSeries`), so a generator
+     * refers to it by that name. Runtime types such as `Wirespec.Generator` keep theirs, even when a schema has the same name.
+     */
+    private fun LanguageType.Custom.withModelName(module: Module): LanguageType.Custom = name.value()
+        .takeIf { name -> !name.startsWith("Wirespec.") && module.statements.any { it.identifier.value == name } }
+        ?.let { copy(name = Name.of(Name.of(it).pascalCase().sanitizeSymbol())) }
+        ?: this
 
     override fun emit(type: Type, module: Module): File =
         type.convert()

@@ -12,7 +12,15 @@ import community.flock.wirespec.compiler.core.ir.extension.applyExtensions
 import community.flock.wirespec.compiler.core.ir.generator.KotlinGenerator
 import community.flock.wirespec.compiler.core.parse.ast.AST
 import community.flock.wirespec.compiler.core.parse.ast.Definition
+import community.flock.wirespec.compiler.core.parse.ast.DefinitionIdentifier
+import community.flock.wirespec.compiler.core.parse.ast.Enum
+import community.flock.wirespec.compiler.core.parse.ast.Field
+import community.flock.wirespec.compiler.core.parse.ast.FieldIdentifier
 import community.flock.wirespec.compiler.core.parse.ast.Module
+import community.flock.wirespec.compiler.core.parse.ast.Reference
+import community.flock.wirespec.compiler.core.parse.ast.Root
+import community.flock.wirespec.compiler.core.parse.ast.Shape
+import community.flock.wirespec.compiler.core.parse.ast.Type
 import community.flock.wirespec.compiler.test.CompileAnyTest
 import community.flock.wirespec.compiler.test.CompileChannelTest
 import community.flock.wirespec.compiler.test.CompileComplexModelTest
@@ -31,6 +39,7 @@ import community.flock.wirespec.compiler.test.CompileUnionTest
 import community.flock.wirespec.compiler.test.NodeFixtures
 import community.flock.wirespec.compiler.test.compile
 import community.flock.wirespec.compiler.utils.NoLogger
+import community.flock.wirespec.compiler.utils.noLogger
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.matchers.shouldBe
@@ -148,6 +157,28 @@ class KotlinEmitterTest {
         kotlin shouldContain "import community.flock.wirespec.generated.client.ToggleIRoasClient\n"
         kotlin shouldContain "data class ToggleIRoasClient("
         kotlin shouldNotContain "ToggleIROas"
+    }
+
+    @Test
+    fun generatorReferencesUseSanitizedSchemaNames() {
+        val type = Type(
+            null,
+            emptyList(),
+            DefinitionIdentifier("Product.Series"),
+            Shape(listOf(Field(emptyList(), FieldIdentifier("status"), Reference.Custom("Product.Status", false)))),
+            emptyList(),
+        )
+        val enum = Enum(null, emptyList(), DefinitionIdentifier("Product.Status"), setOf("active"))
+        val root = Root(nonEmptyListOf(Module(FileUri(""), nonEmptyListOf(type, enum), emptyList())), emptyList())
+        val output = KotlinEmitter().emit(root, noLogger).filter { "/generator/" in it.file }
+        output.size shouldBe 2
+        val kotlin = output.joinToString("\n") { it.result }
+        kotlin shouldNotContain "Product."
+        kotlin shouldContain "import community.flock.wirespec.generated.model.ProductSeries\n"
+        kotlin shouldContain "import community.flock.wirespec.generated.model.ProductStatus\n"
+        kotlin shouldContain "): ProductSeries =\n    ProductSeries("
+        kotlin shouldContain "): ProductStatus =\n    ProductStatus.valueOf("
+        kotlin shouldContain "typeOf<ProductStatus>()"
     }
 
     @Test
