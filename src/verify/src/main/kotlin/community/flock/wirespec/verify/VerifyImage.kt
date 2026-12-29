@@ -2,6 +2,8 @@ package community.flock.wirespec.verify
 
 import org.testcontainers.images.builder.ImageFromDockerfile
 
+private const val JDK_IMAGE = "eclipse-temurin:21-jdk"
+
 internal enum class VerifyImage {
     KOTLIN_1 {
         override val image: String by lazy {
@@ -9,7 +11,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-kotlin-1-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:21-jdk")
+                        .from(JDK_IMAGE)
                         .run("apt-get update -qq && apt-get install -y -qq wget unzip > /dev/null 2>&1")
                         .run(
                             "wget -q https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-compiler-$version.zip -O /tmp/kotlin.zip && " +
@@ -27,7 +29,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-kotlin-2-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:21-jdk")
+                        .from(JDK_IMAGE)
                         .run("apt-get update -qq && apt-get install -y -qq wget unzip > /dev/null 2>&1")
                         .run(
                             "wget -q https://github.com/JetBrains/kotlin/releases/download/v$version/kotlin-compiler-$version.zip -O /tmp/kotlin.zip && " +
@@ -68,7 +70,7 @@ internal enum class VerifyImage {
             ImageFromDockerfile("wirespec-scala-verify", false)
                 .withDockerfileFromBuilder { builder ->
                     builder
-                        .from("eclipse-temurin:21-jdk")
+                        .from(JDK_IMAGE)
                         .run("apt-get update -qq && apt-get install -y -qq curl > /dev/null 2>&1")
                         .run(
                             "curl -sSLf https://scala-cli.virtuslab.org/get | sh && " +
