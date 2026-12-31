@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+.kotlin
+**/.gradle
+**/.kotlin
+**/build
+**/node_modules
+**/target
+examples
+src/site

@@ -256,25 +256,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-      - name: Publish wirespec to Maven Local
-        run: ./gradlew publishToMavenLocal :src:plugin:npm:jsNodeProductionLibraryDistribution
-      - name: Upload Maven Local artifacts
+      - name: Build wirespec for the examples
+        run: docker buildx build --file examples/docker/wirespec.Dockerfile --output wirespec-artifacts .
+      - name: Upload wirespec
         uses: actions/upload-artifact@v4
         with:
-          name: wirespec-m2
-          path: ~/.m2/repository/community/flock/wirespec
-      - name: Upload npm library
-        uses: actions/upload-artifact@v4
-        with:
-          name: wirespec-npm
-          path: src/plugin/npm/build/dist/js/productionLibrary
+          name: wirespec-artifacts
+          path: wirespec-artifacts
 
   example-test:
 
@@ -302,30 +290,30 @@ jobs:
           - rust-petstore
           - scala-zio
 
+    env:
+      COMPOSE_FILE: examples/compose.yaml
+      WIRESPEC_CONTEXT: ${{ github.workspace }}/wirespec-artifacts
+
     steps:
       - uses: actions/checkout@v4
-      - name: Set up GraalVM
-        uses: graalvm/setup-graalvm@v1
-        with:
-          java-version: '21'
-          distribution: 'graalvm'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Download Maven Local artifacts
+      - name: Download wirespec
         uses: actions/download-artifact@v4
         with:
-          name: wirespec-m2
-          path: ~/.m2/repository/community/flock/wirespec
-      - name: Download npm library
-        uses: actions/download-artifact@v4
-        with:
-          name: wirespec-npm
-          path: src/plugin/npm/build/dist/js/productionLibrary
-      - name: Run ${{ matrix.name }} example
-        run: ./gradlew :examples:build-${{ matrix.name }}
+          name: wirespec-artifacts
+          path: wirespec-artifacts
+      - name: Build and test ${{ matrix.name }}
+        run: docker compose build ${{ matrix.name }}
+      - name: Run ${{ matrix.name }}
+        # Without a profile, compose lists only the examples with an app
+        run: |
+          if docker compose config --services | grep -qx ${{ matrix.name }}; then
+            docker compose up --wait ${{ matrix.name }}
+          else
+            docker compose run --rm ${{ matrix.name }}
+          fi
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
       - name: Test the wirespec-serde crate
         if: matrix.name == 'rust-petstore'
         run: cargo test --manifest-path src/integration/rust-serde/crate/Cargo.toml

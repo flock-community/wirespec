@@ -15,14 +15,14 @@ The rest of this README shows how these pieces fit together.
 
 ## Run it
 
-From the repository root, this generates the code, then builds and tests the example. It installs cargo when it is
-missing:
+With Docker, and nothing else installed, this generates the code, builds and tests the example, and serves the Petstore
+on <http://localhost:8090>. Run it from the `examples` directory:
 
 ```bash
-./gradlew :examples:build-rust-petstore
+docker compose up --build rust-petstore
 ```
 
-From this directory, you need Rust 1.85 or newer:
+Without Docker, from this directory, you need Rust 1.85 or newer:
 
 ```bash
 bash gen.sh
@@ -45,7 +45,8 @@ The client calls `http://localhost:8080` by default. To call another Petstore, p
 
 ## Generate the code
 
-`gen.sh` builds the native Wirespec CLI for your platform from this repository, if it isn't built yet, and runs:
+`gen.sh` uses the Wirespec CLI in `WIRESPEC_CLI`, or else builds the native CLI for your platform from this repository,
+if it isn't built yet. It runs:
 
 ```bash
 wirespec convert OpenAPIV2 -i petstore.json -o src/generated -l Rust -p '' --shared
