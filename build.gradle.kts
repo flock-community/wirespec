@@ -24,6 +24,22 @@ subprojects {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> { explicitApi() }
     }
 
+    // The build runs on a newer JDK than consumers need: compile against the API of that lowest version.
+    val minimumJava = rootProject.libs.versions.jvm.target.get()
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(minimumJava))
+            freeCompilerArgs.add("-Xjdk-release=$minimumJava")
+        }
+    }
+    tasks.withType<JavaCompile>().configureEach {
+        options.release.set(minimumJava.toInt())
+    }
+    tasks.withType<ScalaCompile>().configureEach {
+        // Gradle adds the version of the toolchain unless the parameters have one.
+        scalaCompileOptions.additionalParameters = listOf("-java-output-version:$minimumJava")
+    }
+
     afterEvaluate {
         val copyTestResourcesForJs = tasks.register<Copy>("copyTestResourcesForJs") {
             group = "nodejs"

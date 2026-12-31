@@ -1,5 +1,5 @@
 [versions]
-java = "17"
+java = "21"
 kotlin = "2.3.10"
 # The Wirespec kotest integration is built against kotest 6.1.4; 6.1.5 is the first
 # patch with a matching Spring extension published, and is binary-compatible with it.

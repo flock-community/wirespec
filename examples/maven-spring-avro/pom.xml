@@ -15,7 +15,7 @@
 
     <properties>
         <avro.version>1.11.3</avro.version>
-        <java.version>21</java.version>
+        <java.version>17</java.version>
         <kafka-avro.version>7.7.1</kafka-avro.version>
         <kotlin.version>2.0.20</kotlin.version>
         <sortpom-maven-plugin.version>3.2.0</sortpom-maven-plugin.version>
@@ -112,7 +112,6 @@
                     <configuration>
                         <source>${java.version}</source>
                         <target>${java.version}</target>
-                        <compilerArgs>--enable-preview</compilerArgs>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -202,7 +201,6 @@
                 <version>3.8.0</version>
                 <configuration>
                     <release>${java.version}</release>
-                    <compilerArgs>--enable-preview</compilerArgs>
                 </configuration>
             </plugin>
         </plugins>

@@ -1,0 +1,180 @@
+# Builds, tests and runs the examples with nothing but Docker. See README.md.
+name: wirespec-examples
+
+x-build: &build
+  additional_contexts:
+    # CI builds Wirespec once and passes the directory it exported
+    wirespec: ${WIRESPEC_CONTEXT:-service:wirespec}
+
+x-maven: &maven
+  <<: *build
+  dockerfile: ../docker/maven.Dockerfile
+
+x-maven-tests: &maven-tests
+  <<: *maven
+  target: tests
+
+x-gradle: &gradle
+  <<: *build
+  dockerfile: ../docker/gradle.Dockerfile
+
+x-app: &app
+  healthcheck:
+    test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8080"]
+    interval: 2s
+    retries: 60
+
+services:
+
+  # Only an input of the other builds: it holds files and has nothing to run
+  wirespec:
+    image: wirespec-artifacts
+    build:
+      context: ..
+      dockerfile: examples/docker/wirespec.Dockerfile
+    scale: 0
+
+  # Examples with an app
+
+  gradle-kotest:
+    <<: *app
+    build:
+      <<: *gradle
+      context: gradle-kotest
+      args: { JAVA_VERSION: 21, APP_TASK: bootJar, APP_DIR: build/libs }
+    command: java -jar /app/gradle-kotest-0.0.0-SNAPSHOT.jar
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on: [kafka]
+    ports: ["8081:8080"]
+
+  gradle-ktor:
+    <<: *app
+    build:
+      <<: *gradle
+      context: gradle-ktor
+      args: { JAVA_VERSION: 17, APP_TASK: installDist, APP_DIR: build/install/gradle-ktor }
+    command: /app/bin/gradle-ktor
+    ports: ["8082:8080"]
+
+  maven-spring-boot-4-integration:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-boot-4-integration
+      args: { JAVA_VERSION: 21 }
+    ports: ["8083:8080"]
+
+  maven-spring-compile:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-compile
+      args: { JAVA_VERSION: 21 }
+    ports: ["8084:8080"]
+
+  maven-spring-convert:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-convert
+      args: { JAVA_VERSION: 17 }
+    ports: ["8085:8080"]
+
+  maven-spring-custom:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-custom
+      args: { JAVA_VERSION: 17, MODULE: app }
+    ports: ["8086:8080"]
+
+  maven-spring-integration:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-integration
+      args: { JAVA_VERSION: 21 }
+    ports: ["8087:8080"]
+
+  maven-spring-kotlin:
+    <<: *app
+    build:
+      <<: *maven
+      context: maven-spring-kotlin
+      args: { JAVA_VERSION: 21 }
+    ports: ["8088:8080"]
+
+  maven-spring-native:
+    <<: *app
+    build:
+      <<: *build
+      dockerfile: ../docker/maven-native.Dockerfile
+      context: maven-spring-native
+    ports: ["8089:8080"]
+
+  rust-petstore:
+    <<: *app
+    build:
+      <<: *build
+      dockerfile: ../docker/rust.Dockerfile
+      context: rust-petstore
+    ports: ["8090:8080"]
+
+  scala-zio:
+    <<: *app
+    build:
+      <<: *build
+      dockerfile: ../docker/scala.Dockerfile
+      context: scala-zio
+    ports: ["8091:8080"]
+
+  # Examples with only tests
+
+  maven-preprocessor:
+    build:
+      <<: *maven-tests
+      context: maven-preprocessor
+      args: { JAVA_VERSION: 17 }
+    profiles: [tests]
+
+  maven-spring-avro:
+    build:
+      <<: *build
+      dockerfile: ../docker/maven-testcontainers.Dockerfile
+      context: maven-spring-avro
+      args: { JAVA_VERSION: 17 }
+    profiles: [tests]
+    # Testcontainers starts Kafka next to this container and reaches it through the host
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+
+  maven-wiremock:
+    build:
+      <<: *maven-tests
+      context: maven-wiremock
+      args: { JAVA_VERSION: 17 }
+    profiles: [tests]
+
+  npm-typescript:
+    build:
+      <<: *build
+      dockerfile: ../docker/npm.Dockerfile
+      context: npm-typescript
+    profiles: [tests]
+
+  # What the examples need
+
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
